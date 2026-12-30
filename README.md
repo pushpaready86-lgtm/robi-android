@@ -8,9 +8,9 @@ Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT 
 
 ## Direct APK Download
 
-**[Download EarthAlexa-v1.3.0.apk (73.5 MB)](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v1.3.0.apk)**
+**[Download EarthAlexa-v1.4.0.apk (73.5 MB)](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v1.4.0.apk)**
 
-- **Version:** `v1.3.0` (`versionCode 14`)
+- **Version:** `v1.4.0` (`versionCode 14`)
 - **Package ID:** `com.rockey.earthalexa`
 - **Android Support:** Android 8.0+ (`minSdk 26`, `targetSdk 34`)
 - **Offline Voice Model:** `vosk-model-small-en-in-0.4` (Indian English — bundled inside APK, zero beeps, zero cloud!)
@@ -34,7 +34,7 @@ Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT 
 
 ## Quick Phone Setup
 
-1. Install **`EarthAlexa-v1.3.0.apk`** (allow *Install unknown apps*).
+1. Install **`EarthAlexa-v1.4.0.apk`** (allow *Install unknown apps*).
 2. Tap the top pills to enable **Control ON** (Accessibility) and **Mic ON**.
 3. Set **Phone Settings → Apps → Earth Alexa → Battery → Unrestricted** so Android does not kill the background listener.
 4. Tap **`⚡ Jarvis Background`** until it turns green (**`Jarvis ACTIVE`**).

@@ -134,16 +134,8 @@ class JarvisWakeService : Service(), VoskListener {
     }
 
     override fun onPartialResult(hypothesis: String) {
-        val text = extractField(hypothesis, "partial")
-        if (text.isBlank()) return
-        if (!awaitingCommand) {
-            val cmd = TeluguCommands.matchWakeWord(text) ?: return
-            val now = System.currentTimeMillis()
-            if (cmd.isEmpty() && now - lastTriggerAt > 2500L) {
-                lastTriggerAt = now
-                enterCommandMode()
-            }
-        }
+        // Wait for onResult/onFinalResult so one-shot commands like
+        // "Hey Rockey open YouTube" are never cut off mid-sentence.
     }
 
     override fun onResult(hypothesis: String) {
@@ -171,6 +163,7 @@ class JarvisWakeService : Service(), VoskListener {
         awaitingCommand = true
         updateNotification("Yes Rockey! Listening for command…")
         AgentBus.log("🎙 Wake word \"Hey Rockey\" heard!")
+        AgentBus.showAnswer("Yes Rockey! Listening…")
         speak("Yes Rockey!")
         pauseBrieflyAndResume(1000L)
 
@@ -211,6 +204,7 @@ class JarvisWakeService : Service(), VoskListener {
     private fun executeCommand(cmd: String) {
         AgentBus.log("Jarvis command: $cmd")
         updateNotification("Running: $cmd")
+        AgentBus.showAnswer("Rockey: $cmd")
         pauseBrieflyAndResume(1200L)
 
         TeluguCommands.instantReply(cmd)?.let { reply ->
