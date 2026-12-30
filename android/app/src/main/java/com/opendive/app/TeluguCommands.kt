@@ -8,20 +8,25 @@ package com.opendive.app
 object TeluguCommands {
 
     private val wakeWordRegex = Regex(
-        "^(?:hey\\s+|hi\\s+|ok\\s+|okay\\s+|a\\s+|the\\s+|హే\\s+|హాయ్\\s+|ఓకే\\s+)?(?:rockey|rocky|rockie|rokey|roki|rokie|rock\\s+key|rock\\s+e|raaki|raki|rookie|rock\\b|రాకీ|రాకి|రాకె|రాఖీ)[,\\s:.-]*",
+        "(?:hey\\s+|hi\\s+|hello\\s+|ok\\s+|okay\\s+|a\\s+|the\\s+|హే\\s+|హాయ్\\s+|ఓకే\\s+)?\\b(?:rockey|rocky|rockie|rokey|roki|rokie|rock\\s+key|rock\\s+e|raaki|raki|rookie|rakey|raky|rock|రాకీ|రాకి|రాకె|రాఖీ)\\b[,\\s:.-]*",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val teluguWakeRegex = Regex(
+        "(?:హే\\s+|హాయ్\\s+|ఓకే\\s+)?(?:రాకీ|రాకి|రాకె|రాఖీ)[,\\s:.-]*",
         RegexOption.IGNORE_CASE
     )
 
     /**
-     * Checks whether spoken text starts with the wake word "Rockey"
-     * (English or Telugu STT variants). Returns:
-     * - stripped command if wake word + command present
+     * Checks whether spoken text contains the wake word "Rockey" anywhere
+     * (English, Vosk variants, or Telugu script). Returns:
+     * - stripped command after the wake word
      * - "" if only the wake word was spoken
      * - null if wake word was absent
      */
     fun matchWakeWord(spoken: String): String? {
         val trimmed = spoken.trim()
-        val m = wakeWordRegex.find(trimmed) ?: return null
+        val m = wakeWordRegex.find(trimmed) ?: teluguWakeRegex.find(trimmed) ?: return null
         return trimmed.substring(m.range.last + 1).trim()
     }
 

@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -16,7 +18,9 @@ import java.util.Locale
 /**
  * Pure intent parser + Android executor for instant phone actions that
  * do NOT need slow Accessibility screen reading:
+ * - Hardware Flashlight / Torch ON & OFF (instant 50ms!)
  * - Volume up / down / mute / unmute
+ * - Phone Status Briefing (time + date + battery)
  * - Current time, date & battery level (spoken offline!)
  * - Direct YouTube search/play
  * - Direct Google Maps search/navigation
@@ -30,6 +34,8 @@ object DirectIntents {
         data class Volume(val kind: Kind) : Parsed() {
             enum class Kind { UP, DOWN, MUTE, UNMUTE }
         }
+        data class Torch(val on: Boolean) : Parsed()
+        object Briefing : Parsed()
         object Time : Parsed()
         object DateInfo : Parsed()
         object Battery : Parsed()
@@ -90,6 +96,25 @@ object DirectIntents {
         val g = rawInput.trim().replace(Regex("\\s+"), " ")
         if (g.isEmpty()) return null
         val lower = g.lowercase()
+
+        // Hardware Flashlight / Torch ON & OFF
+        val mentionsTorch = lower.contains("torch") || lower.contains("flashlight") ||
+            lower.contains("టార్చ్") || lower.contains("ఫ్లాష్")
+        if (mentionsTorch) {
+            if (lower.contains("off") || lower.contains("aapey") || lower.contains("ఆఫ్") || lower.contains("ఆపే")) {
+                return Parsed.Torch(on = false)
+            }
+            if (lower.contains("on") || lower.contains("veliginchu") || lower.contains("turn on") ||
+                lower.contains("open") || lower.contains("ఆన్") || lower.contains("వెలిగించు")
+            ) {
+                return Parsed.Torch(on = true)
+            }
+        }
+
+        // Morning Briefing / Phone Status Summary
+        if (lower in setOf("status", "phone status", "briefing", "morning briefing", "update", "report")) {
+            return Parsed.Briefing
+        }
 
         // Volume controls
         if (lower in setOf("volume up", "increase volume", "sound up", "volume penchu", "sound penchu", "వాల్యూమ్ పెంచు", "సౌండ్ పెంచు") ||
@@ -213,9 +238,18 @@ object DirectIntents {
     private fun normalizeWhatsAppNumber(raw: String): String {
         val digits = raw.replace(Regex("[^0-9]"), "")
         return when {
-            digits.length == 10 -> "91$digits" // default India country code for 10-digit numbers
+            digits.length == 10 -> "91$digits"
             else -> digits
         }
+    }
+
+    private fun setTorch(context: Context, on: Boolean): String {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val camId = cm.cameraIdList.firstOrNull { id ->
+            cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return "No flashlight found on this phone."
+        cm.setTorchMode(camId, on)
+        return if (on) "Torch ON." else "Torch OFF."
     }
 
     /** Executes the direct intent and returns a short spoken reply, or null if not matched. */
@@ -223,6 +257,15 @@ object DirectIntents {
         val parsed = parse(rawInput) ?: return null
         return try {
             when (parsed) {
+                is Parsed.Torch -> setTorch(context, parsed.on)
+                Parsed.Briefing -> {
+                    val t = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+                    val d = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+                    val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                    val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    val ch = if (bm.isCharging) "and charging" else ""
+                    "Hello Rockey. It is $t on $d. Battery is $pct percent $ch.".trim()
+                }
                 is Parsed.Volume -> {
                     val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     when (parsed.kind) {

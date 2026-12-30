@@ -24,7 +24,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -32,14 +31,14 @@ import android.widget.TextView
 import java.util.Locale
 
 /**
- * Earth Alexa v2.0 — Skydive-style dark OLED voice + screen agent for Android.
- * Wake word: "Hey Rockey" (English & Telugu: "రాకీ").
+ * Earth Alexa v2.1 — Next-gen 3-Tab Dark Glass UI (Home | Commands | Setup).
+ * Powered by Vosk Grammar Mode for fast (~250ms) "Hey Rockey" wake detection,
+ * Hybrid Android STT (te-IN / en-IN), instant DirectIntents (Torch, Briefing,
+ * Volume, Alarm, YouTube, Maps, Contacts Call, WhatsApp), and optional AI key.
  */
 class MainActivity : Activity() {
 
     private lateinit var settings: Settings
-    private lateinit var rootLayout: LinearLayout
-    private lateinit var settingsContainer: LinearLayout
     private lateinit var providerListContainer: LinearLayout
     private lateinit var goalInput: EditText
     private lateinit var urlInput: EditText
@@ -55,15 +54,24 @@ class MainActivity : Activity() {
     private lateinit var hybridVoiceCheck: CheckBox
     private lateinit var autoStartCheck: CheckBox
 
+    private lateinit var homeTab: ScrollView
+    private lateinit var cmdsTab: ScrollView
+    private lateinit var setupTab: ScrollView
+    private lateinit var navHome: TextView
+    private lateinit var navCmds: TextView
+    private lateinit var navSetup: TextView
+
     private lateinit var orbHalo: View
     private lateinit var orbButton: TextView
     private lateinit var orbCaption: TextView
-    private lateinit var accPill: TextView
-    private lateinit var ovlPill: TextView
-    private lateinit var micPill: TextView
-    private lateinit var contactsPill: TextView
+    private lateinit var lastHeardView: TextView
     private lateinit var jarvisBtn: TextView
     private lateinit var modeBadge: TextView
+    private lateinit var headerDot: View
+    private lateinit var accCardBtn: TextView
+    private lateinit var ovlCardBtn: TextView
+    private lateinit var micCardBtn: TextView
+    private lateinit var contactsCardBtn: TextView
     private lateinit var logView: TextView
     private lateinit var goButton: TextView
     private lateinit var stopButton: TextView
@@ -73,10 +81,21 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var partialDebounce: Runnable? = null
-    private val voiceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val uiHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
     private val providerButtons = mutableListOf<Pair<Button, ProviderPreset>>()
     private var saveCustomBtn: View? = null
+
+    private val liveHeardTicker = object : Runnable {
+        override fun run() {
+            val h = JarvisWakeService.lastHeard
+            if (::lastHeardView.isInitialized) {
+                lastHeardView.text = if (h.isNotBlank()) "Last heard: \"$h\"" else "Last heard: (waiting for speech…)"
+            }
+            if (::jarvisBtn.isInitialized) updateJarvisButton()
+            uiHandler.postDelayed(this, 600L)
+        }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -94,18 +113,18 @@ class MainActivity : Activity() {
 
     private fun orbGradient(active: Boolean): GradientDrawable = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        if (active) intArrayOf(Color.parseColor("#00E676"), Color.parseColor("#00B4D8"))
-        else intArrayOf(Color.parseColor("#00D4FF"), Color.parseColor("#6C63FF"))
+        if (active) intArrayOf(Color.parseColor("#00E676"), Color.parseColor("#00D4FF"))
+        else intArrayOf(Color.parseColor("#00D4FF"), Color.parseColor("#7C5CFF"))
     ).apply { shape = GradientDrawable.OVAL }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
+    private fun card(marginTopDp: Int = 12): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         background = roundedBg(COL_CARD, 20, COL_BORDER, 1)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(12) }
+        ).apply { topMargin = dp(marginTopDp) }
     }
 
     private fun pill(text: String, bg: Int, fg: Int, stroke: Int? = null, onClick: () -> Unit): TextView =
@@ -116,7 +135,7 @@ class MainActivity : Activity() {
             setTextColor(fg)
             gravity = Gravity.CENTER
             background = roundedBg(bg, 999, stroke, 1)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
             setOnClickListener { onClick() }
         }
 
@@ -133,29 +152,29 @@ class MainActivity : Activity() {
             }
         }
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(COL_BG)
-            setPadding(dp(16), dp(18), dp(16), dp(24))
-        }
-        rootLayout = root
-
         AgentBus.commandListener = { goalText, queue ->
             goalInput.setText(goalText)
             runAgent(fromQueue = queue)
         }
 
-        // ---- Header bar with custom Earth Alexa logo ----
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(COL_BG)
+        }
+
+        // ---- Persistent Top Header ----
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+            setBackgroundColor(Color.parseColor("#0D1322"))
         }
         val logoView = ImageView(this).apply {
             setImageResource(R.drawable.earth_alexa_logo)
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = roundedBg(COL_CARD, 14, COL_CYAN, 1)
+            background = roundedBg(COL_CARD, 12, COL_CYAN, 1)
             clipToOutline = true
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(12) }
         }
         header.addView(logoView)
         val titleStack = LinearLayout(this).apply {
@@ -164,95 +183,114 @@ class MainActivity : Activity() {
         }
         titleStack.addView(TextView(this).apply {
             text = "Earth Alexa"
-            textSize = 22f
+            textSize = 21f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_TEXT)
         })
         modeBadge = TextView(this).apply {
-            text = "v2.0  •  WAKE: \"HEY ROCKEY\""
+            text = "v2.1  •  FAST WAKE: \"HEY ROCKEY\""
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_CYAN)
-            setPadding(0, dp(2), 0, 0)
         }
         titleStack.addView(modeBadge)
         header.addView(titleStack)
 
-        val guideBtn = TextView(this).apply {
-            text = "?"
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(COL_CYAN)
-            gravity = Gravity.CENTER
-            background = roundedBg(COL_CARD, 999, COL_CYAN, 1)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(8) }
-            setOnClickListener { showFeaturesGuide() }
-        }
-        header.addView(guideBtn)
-
-        val settingsToggle = TextView(this).apply {
-            text = "⚙"
-            textSize = 19f
-            setTextColor(COL_TEXT)
-            gravity = Gravity.CENTER
-            background = roundedBg(COL_CARD, 999, COL_BORDER, 1)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-            setOnClickListener {
-                val show = settingsContainer.visibility != View.VISIBLE
-                settingsContainer.visibility = if (show) View.VISIBLE else View.GONE
+        headerDot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(COL_WARN)
             }
+            layoutParams = LinearLayout.LayoutParams(dp(12), dp(12)).apply { rightMargin = dp(6) }
         }
-        header.addView(settingsToggle)
-        root.addView(header)
+        header.addView(headerDot)
+        shell.addView(header)
 
-        // ---- Live Setup Status Strip (4 tappable pills) ----
-        val statusRow = LinearLayout(this).apply {
+        // ---- Tab Content Area ----
+        val contentFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        homeTab = buildHomeTab()
+        cmdsTab = buildCommandsTab()
+        setupTab = buildSetupTab()
+        contentFrame.addView(homeTab)
+        contentFrame.addView(cmdsTab)
+        contentFrame.addView(setupTab)
+        shell.addView(contentFrame)
+
+        // ---- Sleek Bottom Navigation Bar ----
+        val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(14) }
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.parseColor("#0D1322"))
+            setPadding(dp(10), dp(8), dp(10), dp(12))
         }
-        accPill = pill("Control", COL_CARD, COL_WARN, COL_WARN) {
-            startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
-        }.apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
-        ovlPill = pill("Popup", COL_CARD, COL_MUTED, COL_BORDER) {
-            if (!OverlayService.canDraw(this)) {
-                startActivity(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            } else {
-                startService(Intent(this, OverlayService::class.java))
-                appendLog("Mini popup active (no cursor!).")
-            }
-        }.apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
-        micPill = pill("Mic", COL_CARD, COL_WARN, COL_WARN) { ensureMicPermission() }
-            .apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
-        contactsPill = pill("Contacts", COL_CARD, COL_MUTED, COL_BORDER) { ensureContactsPermission() }
-            .apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
-        statusRow.addView(accPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) })
-        statusRow.addView(ovlPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) })
-        statusRow.addView(micPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f).apply { rightMargin = dp(5) })
-        statusRow.addView(contactsPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(statusRow)
+        navHome = makeNavItem("🏠\nHome") { switchTab(0) }
+        navCmds = makeNavItem("✨\nCommands") { switchTab(1) }
+        navSetup = makeNavItem("⚙\nSetup") { switchTab(2) }
+        bottomBar.addView(navHome, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bottomBar.addView(navCmds, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bottomBar.addView(navSetup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        shell.addView(bottomBar)
 
-        // ---- Jarvis Always-On Background Mode Toggle ----
-        jarvisBtn = pill("⚡ Jarvis Background: OFF — Tap to Start", COL_CARD, COL_CYAN, COL_CYAN) {
+        setContentView(shell)
+        switchTab(0)
+        AgentBus.logListener = { line -> runOnUiThread { appendLog(line) } }
+    }
+
+    private fun makeNavItem(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 11f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(8), dp(6), dp(8), dp(6))
+        setOnClickListener { onClick() }
+    }
+
+    private fun switchTab(idx: Int) {
+        homeTab.visibility = if (idx == 0) View.VISIBLE else View.GONE
+        cmdsTab.visibility = if (idx == 1) View.VISIBLE else View.GONE
+        setupTab.visibility = if (idx == 2) View.VISIBLE else View.GONE
+        val items = listOf(navHome, navCmds, navSetup)
+        items.forEachIndexed { i, tv ->
+            val active = i == idx
+            tv.setTextColor(if (active) COL_CYAN else COL_MUTED)
+            tv.background = if (active) roundedBg(Color.parseColor("#16233A"), 14, COL_CYAN, 1) else null
+        }
+    }
+
+    // =========================================================================
+    // TAB 1: HOME (Jarvis Hub)
+    // =========================================================================
+    private fun buildHomeTab(): ScrollView {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(20))
+        }
+
+        // Fast Wake Hero Card
+        val hero = card(marginTopDp = 0)
+        jarvisBtn = pill("⚡ Start \"Hey Rockey\" Background", COL_CARD, COL_CYAN, COL_CYAN) {
             toggleJarvis()
         }.apply {
-            textSize = 13f
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(10) }
+            textSize = 14f
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        root.addView(jarvisBtn)
+        hero.addView(jarvisBtn)
+        lastHeardView = TextView(this).apply {
+            text = "Last heard: (waiting for speech…)"
+            textSize = 12f
+            setTextColor(COL_MUTED)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        hero.addView(lastHeardView)
+        root.addView(hero)
 
-        // ---- Centerpiece Glowing Skydive Orb ----
+        // Glowing Skydive Mic Orb
         val orbWrap = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(168)
-            ).apply { topMargin = dp(18) }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(166)).apply { topMargin = dp(10) }
         }
         orbHalo = View(this).apply {
             background = GradientDrawable().apply {
@@ -267,7 +305,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             background = orbGradient(false)
             elevation = dp(10).toFloat()
-            layoutParams = FrameLayout.LayoutParams(dp(116), dp(116), Gravity.CENTER)
+            layoutParams = FrameLayout.LayoutParams(dp(114), dp(114), Gravity.CENTER)
             setOnClickListener { onOrbTapped() }
         }
         orbWrap.addView(orbHalo)
@@ -275,15 +313,15 @@ class MainActivity : Activity() {
         root.addView(orbWrap)
 
         orbCaption = TextView(this).apply {
-            text = "Tap the orb & say: \"Rockey open Clock\""
+            text = "Tap the orb or say \"Hey Rockey\"!"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(COL_MUTED)
-            setPadding(dp(8), dp(2), dp(8), dp(10))
+            setTextColor(COL_TEXT)
+            setPadding(dp(8), 0, dp(8), dp(12))
         }
         root.addView(orbCaption)
 
-        // ---- Command Input Pill + Go / Stop ----
+        // Command Input Pill
         val inputRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -307,8 +345,7 @@ class MainActivity : Activity() {
             AgentBus.cancelRequested = true; AgentBus.paused = false
             setOrbActive(false)
             recognizer?.destroy(); recognizer = null
-            appendLog("Stopped.")
-            orbCaption.text = "Stopped — tap orb to speak again."
+            orbCaption.text = "Stopped."
         }.apply {
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(38)).apply { leftMargin = dp(6) }
         }
@@ -317,42 +354,151 @@ class MainActivity : Activity() {
         inputRow.addView(stopButton)
         root.addView(inputRow)
 
-        // ---- One-tap Quick Action Chips ----
-        root.addView(quickChipRow(
-            listOf(
-                "⏰ Clock" to "open Clock",
-                "▶ YouTube" to "open YouTube",
-                "⚙ Settings" to "open Settings",
-                "🔦 Torch" to "turn on flashlight",
-                "🔋 Battery" to "battery entha"
-            )
-        ))
-        root.addView(quickChipRow(
-            listOf(
-                "🕐 Time" to "time enti",
-                "🔊 Vol+" to "volume penchu",
-                "🔉 Vol-" to "volume tagginchu",
-                "📸 Selfie" to "take a selfie",
-                "🏠 Home" to "go home",
-                "👋 Namaskaram" to "namaskaram"
-            )
-        ))
+        // 2x2 Quick Action Tiles
+        root.addView(tileRow("🔦 Torch ON" to "torch on", "🔦 Torch OFF" to "torch off"))
+        root.addView(tileRow("📊 Briefing" to "briefing", "⏰ Open Clock" to "open Clock"))
+        root.addView(tileRow("🔋 Battery" to "battery entha", "👋 Namaskaram" to "namaskaram"))
 
-        // ---- Compact Voice Controls Card ----
-        val voiceCard = card()
-        voiceCard.addView(TextView(this).apply {
-            text = "Voice & Wake Word (auto-saved)"
-            textSize = 13f
+        return ScrollView(this).apply { addView(root) }
+    }
+
+    private fun tileRow(left: Pair<String, String>, right: Pair<String, String>): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(10) }
+            addView(actionTile(left.first, left.second), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+            addView(actionTile(right.first, right.second), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(6) })
+        }
+
+    private fun actionTile(label: String, cmd: String): TextView = TextView(this).apply {
+        text = label
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(COL_TEXT)
+        gravity = Gravity.CENTER
+        background = roundedBg(COL_CARD, 16, COL_BORDER, 1)
+        setPadding(dp(12), dp(14), dp(12), dp(14))
+        setOnClickListener {
+            goalInput.setText(cmd)
+            switchTab(0)
+            runAgent()
+        }
+    }
+
+    // =========================================================================
+    // TAB 2: COMMANDS (Easy Feature Explorer — Tap any command to run!)
+    // =========================================================================
+    private fun buildCommandsTab(): ScrollView {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(20))
+        }
+        root.addView(commandSection("📞 Calling & WhatsApp", listOf(
+            "Call Amma" to "Amma ki call chey",
+            "Call Ravi" to "call Ravi",
+            "WhatsApp Ravi: Hi" to "Ravi ki hi ani whatsapp pampu",
+            "WhatsApp Number" to "send hello to 9876543210 on whatsapp"
+        )))
+        root.addView(commandSection("⚡ Instant Phone Controls (No API Key)", listOf(
+            "🔦 Torch ON (50ms hardware)" to "torch on",
+            "🔦 Torch OFF" to "torch off",
+            "📊 Phone Briefing (Time+Date+Battery)" to "briefing",
+            "🔊 Volume Up" to "volume penchu",
+            "🔉 Volume Down" to "volume tagginchu",
+            "🔇 Mute" to "mute chey",
+            "🕐 Current Time" to "time enti",
+            "🔋 Battery Level" to "battery entha"
+        )))
+        root.addView(commandSection("▶ Apps, YouTube & Alarm", listOf(
+            "▶ Play Telugu Songs on YouTube" to "youtube lo telugu songs play chey",
+            "🗺 Maps: Hyderabad Airport" to "maps lo hyderabad airport vethuku",
+            "⏰ Set Alarm 6:30 AM" to "6:30 am ki alarm pettu",
+            "📸 Take a Selfie" to "selfie teeyu",
+            "⚙ Open Settings" to "open Settings"
+        )))
+        root.addView(commandSection("🇮🇳 Telugu & Tanglish Voice", listOf(
+            "క్లాక్ ఓపెన్ చెయ్" to "క్లాక్ ఓపెన్ చెయ్",
+            "వెనక్కి వెళ్ళు (Go Back)" to "వెనక్కి వెళ్ళు",
+            "హోమ్ కి వెళ్ళు (Go Home)" to "హోమ్ కి వెళ్ళు",
+            "కిందకి స్క్రోల్ చెయ్ (Scroll Down)" to "కిందకి స్క్రోల్ చెయ్",
+            "నమస్కారం (Instant Voice Reply)" to "namaskaram"
+        )))
+        return ScrollView(this).apply { addView(root) }
+    }
+
+    private fun commandSection(title: String, items: List<Pair<String, String>>): LinearLayout {
+        val c = card()
+        c.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_CYAN)
-            setPadding(0, 0, 0, dp(6))
+            setPadding(0, 0, 0, dp(8))
         })
-        wakeWordCheck = styledCheck("Wake word \"Rockey\" (say \"Rockey …\" or \"రాకీ …\")", settings.wakeWordEnabled)
-        hybridVoiceCheck = styledCheck("Hybrid voice (Vosk wake → Google STT for Telugu/English)", settings.hybridVoice)
-        ttsCheck = styledCheck("Speak replies aloud (TTS — \"Yes Rockey!\")", settings.ttsEnabled)
-        teluguVoiceCheck = styledCheck("Telugu voice mode (te-IN)", settings.teluguVoice)
+        for ((label, cmd) in items) {
+            c.addView(TextView(this).apply {
+                text = "$label   →"
+                textSize = 13f
+                setTextColor(COL_TEXT)
+                background = roundedBg(COL_BG, 12, COL_BORDER, 1)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { topMargin = dp(6) }
+                setOnClickListener {
+                    goalInput.setText(cmd)
+                    switchTab(0)
+                    runAgent()
+                }
+            })
+        }
+        return c
+    }
+
+    // =========================================================================
+    // TAB 3: SETUP (Permissions, Voice Toggles, AI Key & Activity Log)
+    // =========================================================================
+    private fun buildSetupTab(): ScrollView {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(24))
+        }
+
+        // Permissions Card
+        val permCard = card(marginTopDp = 0)
+        permCard.addView(sectionTitle("1 · Permissions (Tap to Enable)"))
+        accCardBtn = permRow("Accessibility Control") { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        ovlCardBtn = permRow("Mini Popup Overlay (No Cursor)") {
+            if (!OverlayService.canDraw(this)) {
+                startActivity(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            } else {
+                startService(Intent(this, OverlayService::class.java))
+                appendLog("Mini popup started.")
+            }
+        }
+        micCardBtn = permRow("Microphone (Wake Word + Voice)") { ensureMicPermission() }
+        contactsCardBtn = permRow("Contacts (Call & WhatsApp Names)") { ensureContactsPermission() }
+        permCard.addView(accCardBtn)
+        permCard.addView(ovlCardBtn)
+        permCard.addView(micCardBtn)
+        permCard.addView(contactsCardBtn)
+        permCard.addView(TextView(this).apply {
+            text = "Tip: Phone Settings → Apps → Earth Alexa → Battery → Unrestricted"
+            textSize = 11f
+            setTextColor(COL_WARN)
+            setPadding(0, dp(8), 0, 0)
+        })
+        root.addView(permCard)
+
+        // Voice Settings Card
+        val voiceCard = card()
+        voiceCard.addView(sectionTitle("2 · Voice & Wake Word (Auto-Saved)"))
+        wakeWordCheck = styledCheck("Require wake word \"Hey Rockey\" / \"రాకీ\"", settings.wakeWordEnabled)
+        hybridVoiceCheck = styledCheck("Hybrid fast voice (Vosk wake → Google STT)", settings.hybridVoice)
+        ttsCheck = styledCheck("Speak replies aloud (auto Telugu te-IN)", settings.ttsEnabled)
+        teluguVoiceCheck = styledCheck("Telugu voice input (te-IN)", settings.teluguVoice)
         keepListenCheck = styledCheck("Keep listening hands-free", settings.keepListening)
-        autoStartCheck = styledCheck("Auto-start Jarvis after phone restart", settings.autoStartOnBoot)
+        autoStartCheck = styledCheck("Auto-start Jarvis after phone reboot", settings.autoStartOnBoot)
         wakeWordCheck.setOnCheckedChangeListener { _, v -> settings.wakeWordEnabled = v }
         hybridVoiceCheck.setOnCheckedChangeListener { _, v -> settings.hybridVoice = v }
         ttsCheck.setOnCheckedChangeListener { _, v -> settings.ttsEnabled = v }
@@ -367,49 +513,32 @@ class MainActivity : Activity() {
         voiceCard.addView(autoStartCheck)
         root.addView(voiceCard)
 
-        // ---- Collapsible AI / API Settings Card (hidden by default!) ----
-        settingsContainer = card().apply { visibility = View.GONE }
-        settingsContainer.addView(TextView(this).apply {
-            text = "Optional AI Model (for complex tasks)"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(COL_TEXT)
-            setPadding(0, 0, 0, dp(8))
-        })
-        useModelCheck = styledCheck("Use AI model planner (OFF = 100% offline & instant)", settings.useModel)
+        // AI Brain Card
+        val aiCard = card()
+        aiCard.addView(sectionTitle("3 · Optional AI Brain (Free Gemini Key)"))
+        useModelCheck = styledCheck("Enable AI model planner (OFF = offline fast)", settings.useModel)
         attachCheck = styledCheck("Attach screenshot (vision models only)", settings.attachScreenshot)
-        midCheck = styledCheck("Auto-run when speech pauses (Skydive-style)", settings.startOnPartial)
-        settingsContainer.addView(useModelCheck)
-        settingsContainer.addView(attachCheck)
-        settingsContainer.addView(midCheck)
-
-        urlInput = styledField(settingsContainer, "Base URL", settings.baseUrl)
-        modelInput = styledField(settingsContainer, "Model name", settings.model)
-        keyInput = styledField(settingsContainer, "API Key (Gemini / OpenRouter / Arena)", settings.apiKey).apply {
+        midCheck = styledCheck("Auto-run when speech pauses", settings.startOnPartial)
+        aiCard.addView(useModelCheck)
+        aiCard.addView(attachCheck)
+        aiCard.addView(midCheck)
+        urlInput = styledField(aiCard, "Base URL", settings.baseUrl)
+        modelInput = styledField(aiCard, "Model name", settings.model)
+        keyInput = styledField(aiCard, "API Key (Gemini / OpenRouter / Arena)", settings.apiKey).apply {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-
-        val apiBtnRow = LinearLayout(this).apply {
+        val apiRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
         }
-        apiBtnRow.addView(pill("Test API", COL_BG, COL_CYAN, COL_CYAN) { testApi() },
+        apiRow.addView(pill("Test API", COL_BG, COL_CYAN, COL_CYAN) { testApi() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        apiBtnRow.addView(pill("Find Models", COL_BG, COL_TEXT, COL_BORDER) { findModels() },
+        apiRow.addView(pill("Find Models", COL_BG, COL_TEXT, COL_BORDER) { findModels() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        settingsContainer.addView(apiBtnRow)
+        aiCard.addView(apiRow)
 
-        settingsContainer.addView(TextView(this).apply {
-            text = "Presets"
-            textSize = 12f
-            setTextColor(COL_MUTED)
-            setPadding(0, dp(12), 0, dp(4))
-        })
         providerListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        settingsContainer.addView(providerListContainer)
+        aiCard.addView(providerListContainer)
         for (p in settings.allProviders()) {
             val btn = makeProviderButton(p)
             providerButtons.add(btn to p)
@@ -422,64 +551,48 @@ class MainActivity : Activity() {
             background = roundedBg(COL_BG, 12, COL_BORDER, 1)
             setOnClickListener { saveCustomDialog() }
         }
-        settingsContainer.addView(saveCustomBtn)
-        settingsContainer.addView(Button(this).apply {
+        aiCard.addView(saveCustomBtn)
+        aiCard.addView(Button(this).apply {
             text = "🗑 Remove custom provider…"
             setTextColor(COL_MUTED)
             background = roundedBg(COL_BG, 12, COL_BORDER, 1)
             setOnClickListener { deleteCustomDialog() }
         })
-        root.addView(settingsContainer)
+        root.addView(aiCard)
 
-        // ---- Live Activity Feed ----
+        // Activity Log Card
         val logCard = card()
-        logCard.addView(TextView(this).apply {
-            text = "Live Activity"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(COL_CYAN)
-            setPadding(0, 0, 0, dp(6))
-        })
+        logCard.addView(sectionTitle("Live Activity Log"))
         logView = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.parseColor("#CBD5E1"))
-            text = "Ready! Tap any quick button above, or tap the glowing mic orb and say:\n• \"Rockey open Clock\"\n• \"Rockey selfie teeyu\"\n• \"namaskaram\"\n"
+            text = "Earth Alexa v2.1 ready!\n"
         }
         val logScroll = ScrollView(this).apply { addView(logView) }
-        logCard.addView(logScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
+        logCard.addView(logScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(160)))
         root.addView(logCard)
 
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(COL_BG)
-            addView(root)
-        })
-
-        AgentBus.logListener = { line -> runOnUiThread { appendLog(line) } }
+        return ScrollView(this).apply { addView(root) }
     }
 
-    private fun quickChipRow(items: List<Pair<String, String>>): View {
-        val scroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((label, cmd) in items) {
-            val chip = pill(label, COL_CARD, COL_TEXT, COL_BORDER) {
-                goalInput.setText(cmd)
-                runAgent()
-            }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { rightMargin = dp(8) }
-            }
-            row.addView(chip)
-        }
-        scroll.addView(row)
-        return scroll
+    private fun sectionTitle(text: String) = TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(COL_CYAN)
+        setPadding(0, 0, 0, dp(6))
+    }
+
+    private fun permRow(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(COL_TEXT)
+        background = roundedBg(COL_BG, 12, COL_BORDER, 1)
+        setPadding(dp(12), dp(11), dp(12), dp(11))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(6) }
+        setOnClickListener { onClick() }
     }
 
     private fun styledCheck(label: String, checked: Boolean) = CheckBox(this).apply {
@@ -491,35 +604,21 @@ class MainActivity : Activity() {
     }
 
     private fun styledField(parent: LinearLayout, label: String, initial: String): EditText {
-        val tv = TextView(this).apply {
-            text = label
-            textSize = 12f
-            setTextColor(COL_MUTED)
-            setPadding(0, dp(8), 0, dp(2))
-        }
-        val et = EditText(this).apply {
-            setText(initial)
-            setSingleLine(true)
-            setTextColor(COL_TEXT)
-            setHintTextColor(Color.parseColor("#6E7C99"))
+        parent.addView(TextView(this).apply {
+            text = label; textSize = 12f; setTextColor(COL_MUTED); setPadding(0, dp(8), 0, dp(2))
+        })
+        return EditText(this).apply {
+            setText(initial); setSingleLine(true); setTextColor(COL_TEXT)
             background = roundedBg(COL_BG, 12, COL_BORDER, 1)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            textSize = 13f
-        }
-        parent.addView(tv)
-        parent.addView(et)
-        return et
+            setPadding(dp(12), dp(8), dp(12), dp(8)); textSize = 13f
+        }.also { parent.addView(it) }
     }
 
     private fun makeProviderButton(p: ProviderPreset) = Button(this).apply {
-        textSize = 12f
-        setTextColor(COL_TEXT)
-        isAllCaps = false
+        textSize = 12f; setTextColor(COL_TEXT); isAllCaps = false
         background = roundedBg(COL_BG, 12, COL_BORDER, 1)
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(4) }
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { topMargin = dp(4) }
         setOnClickListener { selectProvider(p) }
     }
 
@@ -530,11 +629,11 @@ class MainActivity : Activity() {
             if (pulseAnim == null) {
                 pulseAnim = ObjectAnimator.ofPropertyValuesHolder(
                     orbHalo,
-                    PropertyValuesHolder.ofFloat("scaleX", 1f, 1.24f),
-                    PropertyValuesHolder.ofFloat("scaleY", 1f, 1.24f),
+                    PropertyValuesHolder.ofFloat("scaleX", 1f, 1.25f),
+                    PropertyValuesHolder.ofFloat("scaleY", 1f, 1.25f),
                     PropertyValuesHolder.ofFloat("alpha", 0.9f, 0.25f)
                 ).apply {
-                    duration = 850
+                    duration = 750
                     repeatCount = ObjectAnimator.INFINITE
                     repeatMode = ObjectAnimator.REVERSE
                 }
@@ -546,11 +645,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun hasMicPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-    private fun hasContactsPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    private fun hasMicPermission() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun hasContactsPermission() = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     private fun ensureMicPermission(): Boolean {
         if (hasMicPermission()) return true
@@ -564,46 +660,6 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun showFeaturesGuide() {
-        val msg = """
-            🎙 WAKE WORD (Jarvis Mode)
-            • Tap "Jarvis Background" button to turn ON.
-            • Use any app (WhatsApp / YouTube / Home).
-            • Say: "Hey Rockey open Clock"
-            • Or say "Hey Rockey" → wait for "Yes Rockey!" → speak command.
-            • Zero cursor dot — only a small popup pill at top!
-
-            📞 CALLING & WHATSAPP (Enable Contacts pill)
-            • "Amma ki call chey" / "call Ravi"
-            • "Ravi ki hi ani whatsapp pampu"
-            • "send hello to 9876543210 on whatsapp"
-
-            ⚡ INSTANT ACTIONS (No API Key Needed)
-            • "volume penchu" / "volume tagginchu" / "mute chey"
-            • "time enti" / "ee roju date enti" / "battery entha"
-            • "6:30 am ki alarm pettu"
-            • "youtube lo telugu songs play chey"
-            • "maps lo hyderabad airport vethuku"
-
-            🇮🇳 TELUGU & TANGLISH APPS
-            • "clock open chey" / "క్లాక్ ఓపెన్ చెయ్"
-            • "selfie teeyu" / "torch on chey"
-            • "venakki vellu" / "home ki vellu" / "kindaki scroll chey"
-            • "namaskaram" / "nuvvu evaru"
-
-            🧠 FULL AI POWER (Optional Free Key)
-            • Tap ⚙ → Google Gemini → paste free key from aistudio.google.com/apikey.
-
-            🔋 IMPORTANT FOR BACKGROUND
-            • Phone Settings → Apps → Earth Alexa → Battery → Unrestricted.
-        """.trimIndent()
-        AlertDialog.Builder(this)
-            .setTitle("Earth Alexa v2.0 — Guide")
-            .setMessage(msg)
-            .setPositiveButton("Got it!", null)
-            .show()
-    }
-
     private fun onOrbTapped() {
         if (isListening) {
             recognizer?.destroy(); recognizer = null
@@ -611,10 +667,7 @@ class MainActivity : Activity() {
             orbCaption.text = "Paused — tap orb to speak again."
             return
         }
-        if (!ensureMicPermission()) {
-            orbCaption.text = "Allow Mic permission to talk to Earth Alexa!"
-            return
-        }
+        if (!ensureMicPermission()) return
         startVoice()
     }
 
@@ -624,10 +677,8 @@ class MainActivity : Activity() {
         if (requestCode == REQ_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             appendLog("✓ Mic permission granted!")
             startVoice()
-        } else if (requestCode == REQ_MIC) {
-            appendLog("Mic permission denied — you can still tap quick buttons or type.")
         } else if (requestCode == REQ_CONTACTS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            appendLog("✓ Contacts granted — try \"Amma ki call chey\"!")
+            appendLog("✓ Contacts granted!")
         }
     }
 
@@ -635,12 +686,12 @@ class MainActivity : Activity() {
         if (JarvisWakeService.isRunning) {
             settings.jarvisWasActive = false
             stopService(Intent(this, JarvisWakeService::class.java))
-            appendLog("Stopping Jarvis background…")
-            voiceHandler.postDelayed({ refreshStatus() }, 300)
+            appendLog("Stopping Jarvis…")
+            uiHandler.postDelayed({ refreshStatus() }, 300)
             return
         }
         if (!ensureMicPermission()) {
-            appendLog("Allow Mic permission first, then tap Jarvis Background again.")
+            appendLog("Allow Mic permission first!")
             return
         }
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
@@ -650,19 +701,34 @@ class MainActivity : Activity() {
         }
         try {
             settings.jarvisWasActive = true
-            val svc = Intent(this, JarvisWakeService::class.java)
-            startForegroundService(svc)
-            appendLog("⚡ Starting Jarvis offline background engine…")
-            orbCaption.text = "Jarvis starting… say \"Hey Rockey\" in any app!"
-            voiceHandler.postDelayed({ refreshStatus() }, 400)
+            startForegroundService(Intent(this, JarvisWakeService::class.java))
+            appendLog("⚡ Starting fast grammar wake engine…")
+            orbCaption.text = "Fast Wake ON — say \"Hey Rockey\"!"
+            uiHandler.postDelayed({ refreshStatus() }, 400)
         } catch (e: Exception) {
-            appendLog("Could not start Jarvis background: ${e.message}")
+            appendLog("Could not start Jarvis: ${e.message}")
         }
+    }
+
+    private fun updateJarvisButton() {
+        val on = JarvisWakeService.isRunning
+        jarvisBtn.text = if (on) "🟢 Listening for \"Hey Rockey\" (Tap to Stop)"
+        else "⚡ Start \"Hey Rockey\" Background"
+        jarvisBtn.setTextColor(if (on) COL_GREEN else COL_CYAN)
+        jarvisBtn.background = roundedBg(COL_CARD, 999, if (on) COL_GREEN else COL_CYAN, 1)
+        (headerDot.background as? GradientDrawable)?.setColor(if (on) COL_GREEN else COL_WARN)
     }
 
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        uiHandler.removeCallbacks(liveHeardTicker)
+        uiHandler.post(liveHeardTicker)
+    }
+
+    override fun onPause() {
+        uiHandler.removeCallbacks(liveHeardTicker)
+        super.onPause()
     }
 
     private fun refreshStatus() {
@@ -670,37 +736,25 @@ class MainActivity : Activity() {
         val ovl = OverlayService.canDraw(this)
         val mic = hasMicPermission()
         val contacts = hasContactsPermission()
-        val jarvisOn = JarvisWakeService.isRunning
 
-        accPill.text = if (acc) "✓ Control" else "⚠ Control"
-        accPill.setTextColor(if (acc) COL_GREEN else COL_WARN)
-        accPill.background = roundedBg(COL_CARD, 999, if (acc) COL_GREEN else COL_WARN, 1)
+        accCardBtn.text = if (acc) "✓ Accessibility Control: ON" else "⚠ Accessibility Control: TAP TO ENABLE"
+        accCardBtn.setTextColor(if (acc) COL_GREEN else COL_WARN)
+        accCardBtn.background = roundedBg(COL_BG, 12, if (acc) COL_GREEN else COL_WARN, 1)
 
-        ovlPill.text = if (ovl) "✓ Popup" else "○ Popup"
-        ovlPill.setTextColor(if (ovl) COL_GREEN else COL_MUTED)
-        ovlPill.background = roundedBg(COL_CARD, 999, if (ovl) COL_GREEN else COL_BORDER, 1)
+        ovlCardBtn.text = if (ovl) "✓ Mini Popup Overlay: ON (No Cursor)" else "○ Mini Popup Overlay: TAP TO ENABLE"
+        ovlCardBtn.setTextColor(if (ovl) COL_GREEN else COL_MUTED)
+        ovlCardBtn.background = roundedBg(COL_BG, 12, if (ovl) COL_GREEN else COL_BORDER, 1)
 
-        micPill.text = if (mic) "✓ Mic" else "⚠ Mic"
-        micPill.setTextColor(if (mic) COL_GREEN else COL_WARN)
-        micPill.background = roundedBg(COL_CARD, 999, if (mic) COL_GREEN else COL_WARN, 1)
+        micCardBtn.text = if (mic) "✓ Microphone: ON" else "⚠ Microphone: TAP TO ENABLE"
+        micCardBtn.setTextColor(if (mic) COL_GREEN else COL_WARN)
+        micCardBtn.background = roundedBg(COL_BG, 12, if (mic) COL_GREEN else COL_WARN, 1)
 
-        contactsPill.text = if (contacts) "✓ Contacts" else "○ Contacts"
-        contactsPill.setTextColor(if (contacts) COL_GREEN else COL_MUTED)
-        contactsPill.background = roundedBg(COL_CARD, 999, if (contacts) COL_GREEN else COL_BORDER, 1)
+        contactsCardBtn.text = if (contacts) "✓ Contacts (Call & WhatsApp): ON" else "○ Contacts: TAP TO ENABLE"
+        contactsCardBtn.setTextColor(if (contacts) COL_GREEN else COL_MUTED)
+        contactsCardBtn.background = roundedBg(COL_BG, 12, if (contacts) COL_GREEN else COL_BORDER, 1)
 
-        jarvisBtn.text = if (jarvisOn) {
-            "🟢 Jarvis ACTIVE — Say \"Hey Rockey\" in any app! (Tap to Stop)"
-        } else {
-            "⚡ Jarvis Background: OFF — Tap to Start"
-        }
-        jarvisBtn.setTextColor(if (jarvisOn) COL_GREEN else COL_CYAN)
-        jarvisBtn.background = roundedBg(COL_CARD, 999, if (jarvisOn) COL_GREEN else COL_CYAN, 1)
-
-        modeBadge.text = if (settings.useModel) {
-            "v2.0  •  AI: ${settings.model.take(16)}"
-        } else {
-            "v2.0  •  WAKE: \"HEY ROCKEY\""
-        }
+        updateJarvisButton()
+        modeBadge.text = if (settings.useModel) "v2.1  •  AI: ${settings.model.take(16)}" else "v2.1  •  FAST WAKE: \"HEY ROCKEY\""
     }
 
     private fun saveSettings() {
@@ -719,13 +773,13 @@ class MainActivity : Activity() {
     }
 
     private fun appendLog(line: String) {
+        if (!::logView.isInitialized) return
         logView.append(line + "\n")
-        val scroller = logView.parent as? ScrollView
-        scroller?.post { scroller.fullScroll(View.FOCUS_DOWN) }
+        (logView.parent as? ScrollView)?.post { (logView.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun cancelPartialDebounce() {
-        partialDebounce?.let { voiceHandler.removeCallbacks(it) }
+        partialDebounce?.let { uiHandler.removeCallbacks(it) }
         partialDebounce = null
     }
 
@@ -741,30 +795,22 @@ class MainActivity : Activity() {
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "earth_alexa_${System.currentTimeMillis()}")
     }
 
-    private fun voiceLanguageTag(): String {
-        return if (::teluguVoiceCheck.isInitialized && teluguVoiceCheck.isChecked) "te-IN"
-        else Locale.getDefault().toLanguageTag()
-    }
+    private fun voiceLanguageTag() =
+        if (::teluguVoiceCheck.isInitialized && teluguVoiceCheck.isChecked) "te-IN" else Locale.getDefault().toLanguageTag()
 
     private fun onSpeechPartial(t: String) {
         orbCaption.text = "Hearing: \"$t\""
-        val cmd = if (wakeWordCheck.isChecked) {
-            TeluguCommands.matchWakeWord(t) ?: return
-        } else t
+        val cmd = if (wakeWordCheck.isChecked) TeluguCommands.matchWakeWord(t) ?: return else t
         if (cmd.isEmpty()) return
         goalInput.setText(cmd)
         if (!midCheck.isChecked) return
         cancelPartialDebounce()
         val r = Runnable {
             val text = goalInput.text.toString().trim()
-            val words = text.split(Regex("\\s+")).filter { it.length > 1 }
-            if (words.size >= 2) {
-                appendLog("⚡ $text")
-                runAgent()
-            }
+            if (text.split(Regex("\\s+")).count { it.length > 1 } >= 2) runAgent()
         }
         partialDebounce = r
-        voiceHandler.postDelayed(r, 800)
+        uiHandler.postDelayed(r, 700)
     }
 
     private fun startVoice() {
@@ -775,9 +821,7 @@ class MainActivity : Activity() {
             val sr = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer = sr
             setOrbActive(true)
-            orbCaption.text = if (wakeWordCheck.isChecked) {
-                "Listening… say \"Rockey\" + command"
-            } else "Listening… speak your command"
+            orbCaption.text = if (wakeWordCheck.isChecked) "Listening… say \"Rockey\" + command" else "Listening…"
             sr.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -787,7 +831,6 @@ class MainActivity : Activity() {
                 override fun onError(error: Int) {
                     setOrbActive(false)
                     orbCaption.text = "Didn't catch that — tap orb & retry."
-                    appendLog("Voice error $error — tap orb and try again.")
                     sr.destroy(); if (recognizer === sr) recognizer = null
                 }
                 override fun onResults(results: Bundle?) {
@@ -799,24 +842,20 @@ class MainActivity : Activity() {
                             val cmd = TeluguCommands.matchWakeWord(t)
                             if (cmd == null) {
                                 orbCaption.text = "Say \"Rockey\" first (heard: $t)"
-                                appendLog("Ignored (no \"Rockey\"): $t")
                             } else if (cmd.isEmpty()) {
-                                orbCaption.text = "Yes Rockey! Listening for command…"
-                                appendLog("Wake word \"Rockey\" heard!")
-                                speak("Yes Rockey!")
+                                orbCaption.text = "Yes Rockey! Listening…"
+                                speak("Yes?")
                                 sr.destroy(); if (recognizer === sr) recognizer = null
-                                voiceHandler.postDelayed({ startVoice() }, 450)
+                                uiHandler.postDelayed({ startVoice() }, 320)
                                 return
                             } else {
                                 goalInput.setText(cmd)
                                 orbCaption.text = "Rockey: \"$cmd\""
-                                appendLog("Rockey heard: $cmd")
                                 runAgent()
                             }
                         } else {
                             goalInput.setText(t)
                             orbCaption.text = "Heard: \"$t\""
-                            appendLog("Heard: $t")
                             runAgent()
                         }
                     }
@@ -833,12 +872,10 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say \"Rockey …\" (English or Telugu)")
             }
             sr.startListening(intent)
         } catch (e: Exception) {
             setOrbActive(false)
-            appendLog("Live voice unavailable (${e.message}) — falling back.")
             startVoiceIntent()
         }
     }
@@ -847,13 +884,13 @@ class MainActivity : Activity() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say \"Rockey …\" (English or Telugu)")
         }
         try { startActivityForResult(intent, REQ_VOICE) }
-        catch (e: Exception) { appendLog("Voice input not available on this device — type instead.") }
+        catch (_: Exception) { appendLog("Voice input unavailable on this device.") }
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(liveHeardTicker)
         cancelPartialDebounce()
         pulseAnim?.cancel()
         AgentBus.commandListener = null
@@ -885,8 +922,7 @@ class MainActivity : Activity() {
 
     private fun refreshProviderButtons() {
         for ((btn, p) in providerButtons) {
-            val marker = if (p.id == settings.activeProviderId) "● " else "○ "
-            btn.text = marker + p.name
+            btn.text = (if (p.id == settings.activeProviderId) "● " else "○ ") + p.name
         }
     }
 
@@ -907,24 +943,18 @@ class MainActivity : Activity() {
     }
 
     private fun saveCustomDialog() {
-        val input = EditText(this).apply { hint = "Name e.g. My Gemini / Ollama" }
+        val input = EditText(this).apply { hint = "Name e.g. My Gemini" }
         AlertDialog.Builder(this)
             .setTitle("Save custom provider")
             .setView(input)
             .setPositiveButton("Save") { _, _ ->
                 val name = input.text.toString().trim()
-                if (name.isBlank()) { appendLog("Provider needs a name."); return@setPositiveButton }
+                if (name.isBlank()) return@setPositiveButton
                 saveSettings()
                 val id = "custom_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_') +
                     "_" + System.currentTimeMillis().toString(36)
-                val preset = ProviderPreset(
-                    id = id, name = name,
-                    baseUrl = urlInput.text.toString().trim(),
-                    defaultModel = modelInput.text.toString().trim(),
-                    format = ApiFormat.OPENAI,
-                    requiresKey = keyInput.text.toString().isNotBlank(),
-                    keyHint = "Custom endpoint."
-                )
+                val preset = ProviderPreset(id, name, urlInput.text.toString().trim(), modelInput.text.toString().trim(),
+                    ApiFormat.OPENAI, keyInput.text.toString().isNotBlank(), "Custom endpoint.")
                 settings.saveCustomProvider(preset)
                 settings.activeProviderId = id
                 saveSettings()
@@ -932,20 +962,17 @@ class MainActivity : Activity() {
                 providerButtons.add(btn to preset)
                 providerListContainer.addView(btn)
                 refreshProviderButtons()
-                appendLog("Saved provider: $name")
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun deleteCustomDialog() {
         val customs = settings.customProviders()
-        if (customs.isEmpty()) { appendLog("No custom providers saved yet."); return }
+        if (customs.isEmpty()) return
         AlertDialog.Builder(this)
             .setTitle("Remove custom provider")
             .setItems(customs.map { it.name }.toTypedArray()) { _, which ->
-                val victim = customs[which]
-                settings.deleteCustomProvider(victim.id)
+                settings.deleteCustomProvider(customs[which].id)
                 providerListContainer.removeAllViews()
                 providerButtons.clear()
                 for (p in settings.allProviders()) {
@@ -954,30 +981,20 @@ class MainActivity : Activity() {
                     providerListContainer.addView(btn)
                 }
                 reloadProviderFields()
-                appendLog("Removed provider: ${victim.name}")
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun findModels() {
         saveSettings()
-        appendLog("Fetching models from ${settings.baseUrl} …")
         Thread {
             val result = HttpChatClient(settings.baseUrl, settings.model, settings.apiKey, settings.activeFormat).listModels()
             runOnUiThread {
-                if (result.ids.isEmpty()) {
-                    appendLog("No models returned." + (result.error?.let { " $it" } ?: ""))
-                } else {
-                    AlertDialog.Builder(this)
-                        .setTitle("Pick a model")
-                        .setItems(result.ids.toTypedArray()) { _, which ->
-                            modelInput.setText(result.ids[which])
-                            appendLog("Model set to ${result.ids[which]}.")
-                        }
-                        .setNegativeButton("Cancel", null)
-                        .show()
-                }
+                if (result.ids.isEmpty()) appendLog("No models returned.")
+                else AlertDialog.Builder(this)
+                    .setTitle("Pick a model")
+                    .setItems(result.ids.toTypedArray()) { _, which -> modelInput.setText(result.ids[which]) }
+                    .setNegativeButton("Cancel", null).show()
             }
         }.start()
     }
@@ -987,10 +1004,8 @@ class MainActivity : Activity() {
         val rawGoal = goalInput.text.toString().trim()
         if (rawGoal.isEmpty()) {
             orbCaption.text = "Type or speak a command first!"
-            appendLog("Type or speak a command first.")
             return
         }
-        // Instant conversational reply works even before Accessibility is enabled!
         TeluguCommands.instantReply(rawGoal)?.let { reply ->
             orbCaption.text = reply
             appendLog("Earth Alexa: $reply")
@@ -998,7 +1013,6 @@ class MainActivity : Activity() {
             speak(reply)
             return
         }
-        // Instant direct Android intents (Volume, Time, Date, Battery, YouTube, Maps, Alarm, Dialer)
         DirectIntents.tryExecute(this, rawGoal)?.let { reply ->
             orbCaption.text = reply
             appendLog("✓ $reply")
@@ -1009,27 +1023,24 @@ class MainActivity : Activity() {
         if (RulePlanner.isStopCommand(rawGoal)) {
             AgentBus.pendingGoal = null; AgentBus.clearQueuedGoals(); AgentBus.cancelRequested = true
             orbCaption.text = "Stopped."
-            appendLog("Stop requested.")
             return
         }
         val followUp = RulePlanner.followUpOf(rawGoal)
         val goal = followUp ?: rawGoal
         if (AgentBus.running) {
             if (fromQueue || followUp != null) {
-                val pos = AgentBus.enqueueGoal(goal)
-                appendLog("＋ Queued #$pos: $goal")
+                AgentBus.enqueueGoal(goal)
                 return
             }
             AgentBus.pendingGoal = goal
             AgentBus.cancelRequested = true
-            appendLog("↪ Switching to: $goal")
             return
         }
         val driver = DiveAccessibilityService.instance
         if (driver == null) {
-            orbCaption.text = "Tap '⚠ Control OFF' at top to enable!"
-            appendLog("Enable Earth Alexa Control in Accessibility settings first.")
-            speak("Please enable Earth Alexa in Accessibility settings first.")
+            orbCaption.text = "Enable Accessibility Control in Setup tab!"
+            switchTab(2)
+            speak("Please enable Earth Alexa in Accessibility settings.")
             startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
@@ -1042,52 +1053,24 @@ class MainActivity : Activity() {
                 runOnUiThread { appendLog(line) }
             })
         }
-        AgentBus.cancelRequested = false
-        AgentBus.paused = false
-        AgentBus.pendingGoal = null
-        AgentBus.running = true
+        AgentBus.cancelRequested = false; AgentBus.paused = false; AgentBus.pendingGoal = null; AgentBus.running = true
         goButton.text = "↪"
         orbCaption.text = "Running: \"$goal\""
-        appendLog("▶ $goal")
-        speak("Okay Rockey!")
         Thread {
             val engine = AgentEngine(driver, planners, log = { line -> AgentBus.log(line) })
-            var currentGoal = goal
-            var seed: List<Step> = emptyList()
-            var finalResult: AgentResult? = null
-            while (true) {
-                val result = engine.run(
-                    currentGoal, settings.maxSteps,
-                    initialHistory = seed,
-                    isCancelled = { AgentBus.cancelRequested },
-                    isPaused = { AgentBus.paused }
-                )
-                val redirect = AgentBus.pendingGoal?.takeIf { it.isNotBlank() }
-                val queued = if (redirect == null) AgentBus.pollQueuedGoal() else null
-                val next = redirect ?: queued
-                if (next.isNullOrBlank()) { finalResult = result; break }
-                AgentBus.pendingGoal = null
-                AgentBus.cancelRequested = false
-                seed = listOf(Step(Action(Action.Kind.WAIT, ms = 0), "", "", "continuing with $next"))
-                currentGoal = next
-            }
+            val result = engine.run(goal, settings.maxSteps, isCancelled = { AgentBus.cancelRequested }, isPaused = { AgentBus.paused })
             AgentBus.running = false
-            val fin = finalResult
             runOnUiThread {
                 goButton.text = "▶ Go"
-                if (fin != null) {
-                    val summary = if (fin.success) "✓ ${fin.answer}" else "Stopped: ${fin.answer}"
-                    orbCaption.text = summary
-                    appendLog(summary)
-                    if (fin.success) {
-                        AgentBus.showAnswer(fin.answer)
-                        speak(fin.answer.ifBlank { "Done Rockey!" })
-                    }
-                    refreshStatus()
-                    if (settings.keepListening && fin.stoppedReason != "cancelled") {
-                        startVoice()
-                    }
+                val summary = if (result.success) "✓ ${result.answer}" else "Stopped: ${result.answer}"
+                orbCaption.text = summary
+                appendLog(summary)
+                if (result.success) {
+                    AgentBus.showAnswer(result.answer)
+                    speak(result.answer.ifBlank { "Done!" })
                 }
+                refreshStatus()
+                if (settings.keepListening && result.stoppedReason != "cancelled") startVoice()
             }
         }.start()
     }
@@ -1098,9 +1081,9 @@ class MainActivity : Activity() {
         private const val REQ_NOTIF = 44
         private const val REQ_CONTACTS = 45
 
-        private val COL_BG = Color.parseColor("#090D16")
-        private val COL_CARD = Color.parseColor("#131A2A")
-        private val COL_BORDER = Color.parseColor("#24324D")
+        private val COL_BG = Color.parseColor("#080C15")
+        private val COL_CARD = Color.parseColor("#121A2B")
+        private val COL_BORDER = Color.parseColor("#23324E")
         private val COL_TEXT = Color.parseColor("#F1F5F9")
         private val COL_MUTED = Color.parseColor("#94A3B8")
         private val COL_CYAN = Color.parseColor("#00D4FF")

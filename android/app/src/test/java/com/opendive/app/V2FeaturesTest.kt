@@ -38,4 +38,19 @@ class V2FeaturesTest {
         assertFalse(DirectIntents.isTeluguText("Yes Rockey!"))
         assertFalse(DirectIntents.isTeluguText("Opening YouTube"))
     }
+
+    @Test fun torchAndBriefingParse() {
+        assertEquals(DirectIntents.Parsed.Torch(true), DirectIntents.parse("torch on chey"))
+        assertEquals(DirectIntents.Parsed.Torch(false), DirectIntents.parse("torch off"))
+        assertEquals(DirectIntents.Parsed.Torch(true), DirectIntents.parse("టార్చ్ ఆన్ చెయ్"))
+        assertEquals(DirectIntents.Parsed.Torch(false), DirectIntents.parse("టార్చ్ ఆఫ్ చెయ్"))
+        assertEquals(DirectIntents.Parsed.Briefing, DirectIntents.parse("briefing"))
+        assertEquals(DirectIntents.Parsed.Briefing, DirectIntents.parse("phone status"))
+    }
+
+    @Test fun wakeWordMatchesAnywhereInNoise() {
+        assertEquals("open clock", TeluguCommands.matchWakeWord("some noise hey rocky open clock"))
+        assertEquals("turn on torch", TeluguCommands.matchWakeWord("okay rockey turn on torch"))
+        assertEquals("", TeluguCommands.matchWakeWord("background sound hey rockie"))
+    }
 }

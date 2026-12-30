@@ -2,7 +2,7 @@
   <img src="assets/earth_alexa_logo.png" width="140" alt="Earth Alexa Logo" />
 </p>
 
-# Earth Alexa v2.0.0 — Rockey's Offline Jarvis AI Phone Agent (Android)
+# Earth Alexa v2.1.0 — Rockey's Offline Jarvis AI Phone Agent (Android)
 
 **Earth Alexa (`com.rockey.earthalexa`)** is a free, fast, open-source Android voice & screen-control agent with a **Skydive-style dark OLED UI**, **custom glowing launcher logo**, **minimal auto-hiding popup pill (zero screen cursor)**, **hybrid Vosk + Google STT Telugu/Tanglish voice engine**, **Contacts calling**, **WhatsApp direct messaging**, and **auto-start on phone reboot**.
 
@@ -12,9 +12,9 @@ Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT 
 
 ## Direct APK Download
 
-**[Download EarthAlexa-v2.0.0.apk (74 MB)](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v2.0.0.apk)**
+**[Download EarthAlexa-v2.1.0.apk (74 MB)](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v2.1.0.apk)**
 
-- **Version:** `v2.0.0` (`versionCode 17`)
+- **Version:** `v2.1.0` (`versionCode 17`)
 - **Package ID:** `com.rockey.earthalexa`
 - **Android Support:** Android 8.0+ (`minSdk 26`, `targetSdk 34`)
 - **Offline Wake Engine:** `vosk-model-small-en-in-0.4` (bundled — zero beeps, zero cloud!)
@@ -22,7 +22,7 @@ Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT 
 
 ---
 
-## What's New in v2.0.0
+## What's New in v2.1.0
 
 - **Custom Earth Alexa Logo** — launcher icon across all densities + inside the app header.
 - **Crystal-Clear UI + `?` Features Guide** — tap `?` anytime to view every command in plain English/Tanglish; 4 tappable status pills (`Control`, `Popup`, `Mic`, `Contacts`).
@@ -39,7 +39,7 @@ Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT 
 
 ## Quick Phone Setup
 
-1. Install **`EarthAlexa-v2.0.0.apk`** (allow *Install unknown apps*).
+1. Install **`EarthAlexa-v2.1.0.apk`** (allow *Install unknown apps*).
 2. Tap the top status pills to enable **Control**, **Popup**, **Mic**, and **Contacts**.
 3. Set **Phone Settings → Apps → Earth Alexa → Battery → Unrestricted**.
 4. Tap **`⚡ Jarvis Background`** until it turns green (**`Jarvis ACTIVE`**).
