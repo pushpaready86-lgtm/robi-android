@@ -38,7 +38,8 @@ object RulePlanner {
     /** Voice commands that cancel the run, mirroring Skydive's "stop". */
     fun isStopCommand(goal: String): Boolean {
         val g = goal.trim().lowercase()
-        return g == "stop" || g == "cancel" || g == "never mind" || g == "nevermind" || g.startsWith("stop ")
+        return g == "stop" || g == "cancel" || g == "never mind" || g == "nevermind" ||
+            g.startsWith("stop ") || TeluguCommands.isStopCommand(g)
     }
 
     /**
@@ -58,9 +59,13 @@ object RulePlanner {
     }
 
     fun decide(goal: String, snap: ScreenSnapshot, history: List<Step>): Action? {
-        val raw = goal.trim().replace(Regex("\\s+"), " ")
-        if (raw.isEmpty()) return null
-        val g = effectiveSegment(raw, history)
+        val rawInput = goal.trim().replace(Regex("\\s+"), " ")
+        if (rawInput.isEmpty()) return null
+        TeluguCommands.instantReply(rawInput)?.let { reply ->
+            return Action(Action.Kind.DONE, answer = reply)
+        }
+        val raw = TeluguCommands.normalize(rawInput)
+        val g = effectiveSegment(raw, history).let { TeluguCommands.normalize(it) }
         val lower = g.lowercase()
 
         fun alreadyTapped(label: String) = history.any {

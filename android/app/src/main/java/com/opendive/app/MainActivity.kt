@@ -9,6 +9,7 @@ import android.provider.Settings as AndroidSettings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -39,6 +40,10 @@ class MainActivity : Activity() {
     private lateinit var midCheck: CheckBox
     private lateinit var keepListenCheck: CheckBox
     private lateinit var wakeWordCheck: CheckBox
+    private lateinit var ttsCheck: CheckBox
+    private lateinit var teluguVoiceCheck: CheckBox
+    private var tts: TextToSpeech? = null
+    private var ttsReady: Boolean = false
     private var partialDebounce: Runnable? = null
     private val voiceHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var logView: TextView
@@ -53,6 +58,15 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = Settings(this)
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                val res = tts?.setLanguage(Locale("en", "IN"))
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.language = Locale.getDefault()
+                }
+            }
+        }
 
         val pad = (16 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
@@ -132,6 +146,21 @@ class MainActivity : Activity() {
             isChecked = settings.keepListening
         }
         root.addView(keepListenCheck)
+        wakeWordCheck = CheckBox(this).apply {
+            text = "Require wake word \"Rockey\" 🎙️ (say \"Rockey …\" or \"రాకీ …\" to trigger)"
+            isChecked = true
+        }
+        root.addView(wakeWordCheck)
+        ttsCheck = CheckBox(this).apply {
+            text = "Speak replies (TTS) 🔊 (\"Yes Rockey!\", offline voice feedback)"
+            isChecked = true
+        }
+        root.addView(ttsCheck)
+        teluguVoiceCheck = CheckBox(this).apply {
+            text = "Telugu voice recognition (te-IN) 🇮🇳 (untick for English / device default)"
+            isChecked = false
+        }
+        root.addView(teluguVoiceCheck)
 
         root.addView(TextView(this).apply {
             text = "Provider — tap to load its saved base URL / model / key:"; textSize = 13f
@@ -251,20 +280,16 @@ class MainActivity : Activity() {
         partialDebounce = null
     }
 
-    private val wakeWordRegex = Regex(
-        "^(?:hey\\s+|hi\\s+|ok\\s+|okay\\s+)?(?:rockey|rocky)[,\\s:.-]*",
-        RegexOption.IGNORE_CASE
-    )
+    private fun speak(text: String) {
+        if (!ttsReady || !::ttsCheck.isInitialized || !ttsCheck.isChecked) return
+        val clean = text.replace(Regex("[\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF]"), "").trim()
+        if (clean.isEmpty()) return
+        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "earth_alexa_${System.currentTimeMillis()}")
+    }
 
-    /**
-     * Checks if spoken text starts with the wake word "Rockey" (also accepts
-     * "Rocky" since Android STT commonly spells it that way).
-     * Returns the stripped command, "" if only the wake word was spoken,
-     * or null if the wake word was not detected.
-     */
-    private fun matchWakeWord(spoken: String): String? {
-        val m = wakeWordRegex.find(spoken.trim()) ?: return null
-        return spoken.trim().substring(m.range.last + 1).trim()
+    private fun voiceLanguageTag(): String {
+        return if (::teluguVoiceCheck.isInitialized && teluguVoiceCheck.isChecked) "te-IN"
+        else Locale.getDefault().toLanguageTag()
     }
 
     /**
@@ -275,7 +300,7 @@ class MainActivity : Activity() {
      */
     private fun onSpeechPartial(t: String) {
         val cmd = if (wakeWordCheck.isChecked) {
-            matchWakeWord(t) ?: return
+            TeluguCommands.matchWakeWord(t) ?: return
         } else t
         if (cmd.isEmpty()) return
         goalInput.setText(cmd)
@@ -319,20 +344,23 @@ class MainActivity : Activity() {
                     cancelPartialDebounce()
                     if (!t.isNullOrBlank()) {
                         if (wakeWordCheck.isChecked) {
-                            val cmd = matchWakeWord(t)
+                            val cmd = TeluguCommands.matchWakeWord(t)
                             if (cmd == null) {
                                 appendLog("Ignored (say \"Rockey\" first): $t")
                             } else if (cmd.isEmpty()) {
                                 appendLog("Wake word \"Rockey\" heard! Listening for command…")
+                                speak("Yes Rockey!")
                                 sr.destroy(); if (recognizer === sr) recognizer = null
-                                voiceHandler.postDelayed({ startVoice() }, 250)
+                                voiceHandler.postDelayed({ startVoice() }, 350)
                                 return
                             } else {
                                 goalInput.setText(cmd); appendLog("Rockey heard: $cmd")
+                                speak(TeluguCommands.instantReply(cmd) ?: "Okay Rockey, doing $cmd")
                                 if (midCheck.isChecked) runAgent()
                             }
                         } else {
                             goalInput.setText(t); appendLog("Heard: $t")
+                            speak(TeluguCommands.instantReply(t) ?: "Okay Rockey")
                             if (midCheck.isChecked) runAgent() // hands-free start (or barge-in redirect)
                         }
                     }
@@ -346,12 +374,12 @@ class MainActivity : Activity() {
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Earth Alexa do?")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say \"Rockey …\" (English or Telugu)")
             }
-            appendLog("Listening… speak now.")
+            appendLog("Listening (${voiceLanguageTag()})… say \"Rockey\" + command.")
             sr.startListening(intent)
         } catch (e: Exception) {
             appendLog("Live voice unavailable (${e.message}) — falling back.")
@@ -362,8 +390,8 @@ class MainActivity : Activity() {
     private fun startVoiceIntent() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Earth Alexa do?")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say \"Rockey …\" (English or Telugu)")
         }
         try { startActivityForResult(intent, REQ_VOICE) }
         catch (e: Exception) { appendLog("Voice input not available on this device — type instead.") }
@@ -374,6 +402,9 @@ class MainActivity : Activity() {
         AgentBus.commandListener = null
         recognizer?.destroy()
         recognizer = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 
