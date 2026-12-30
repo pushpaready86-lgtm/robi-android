@@ -413,8 +413,21 @@ class JarvisWakeService : Service(), VoskListener {
                 if (result.success) {
                     AgentBus.showAnswer(result.answer)
                     speak(result.answer.ifBlank { "Done!" })
+                    returnToWakeMode(900L)
+                } else if (result.stoppedReason == "no-decision" && !settings.useModel) {
+                    AgentBus.showAnswer("Searching web for: $cmd")
+                    ResearchHelper.researchAsync(this, cmd) { answer ->
+                        mainHandler.post {
+                            AgentBus.log("🔎 $answer")
+                            AgentBus.showAnswer(answer)
+                            speak(answer)
+                            returnToWakeMode(1000L)
+                        }
+                    }
+                } else {
+                    AgentBus.showAnswer(result.answer)
+                    returnToWakeMode(900L)
                 }
-                returnToWakeMode(900L)
             }
         }.start()
     }

@@ -90,4 +90,19 @@ class V2FeaturesTest {
         val r3 = DirectIntents.parse("హైదరాబాద్ గురించి చెప్పు") as? DirectIntents.Parsed.Research
         assertEquals("హైదరాబాద్", r3?.query)
     }
+
+    @Test fun openAppCompletesCleanlyAndBareAppsOpen() {
+        val home = ScreenSnapshot(packageName = "com.android.launcher", nodes = emptyList())
+        val first = RulePlanner.decide("open YouTube", home, emptyList())
+        assertEquals(Action.Kind.OPEN_APP, first?.kind)
+        assertEquals("YouTube", first?.target)
+
+        val afterOpen = listOf(Step(Action(Action.Kind.OPEN_APP, target = "YouTube"), "x", "y"))
+        val second = RulePlanner.decide("open YouTube", home, afterOpen)
+        assertEquals(Action.Kind.DONE, second?.kind)
+
+        val bare = RulePlanner.decide("whatsapp", home, emptyList())
+        assertEquals(Action.Kind.OPEN_APP, bare?.kind)
+        assertEquals("Whatsapp", bare?.target)
+    }
 }

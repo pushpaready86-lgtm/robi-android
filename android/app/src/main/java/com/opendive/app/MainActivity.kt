@@ -795,7 +795,7 @@ class MainActivity : Activity() {
         smsCardBtn.background = roundedBg(COL_BG, 12, if (smsOk) COL_GREEN else COL_BORDER, 1)
 
         updateJarvisButton()
-        modeBadge.text = if (settings.useModel) "v2.3  •  AI: ${settings.model.take(16)}" else "v2.3  •  FAST WAKE: \"HEY ROCKEY\""
+        modeBadge.text = if (settings.useModel) "v2.4  •  AI: ${settings.model.take(16)}" else "v2.4  •  FAST WAKE: \"HEY ROCKEY\""
     }
 
     private fun saveSettings() {
@@ -1104,12 +1104,26 @@ class MainActivity : Activity() {
             AgentBus.running = false
             runOnUiThread {
                 goButton.text = "▶ Go"
-                val summary = if (result.success) "✓ ${result.answer}" else "Stopped: ${result.answer}"
-                orbCaption.text = summary
-                appendLog(summary)
                 if (result.success) {
+                    val summary = "✓ ${result.answer}"
+                    orbCaption.text = summary
+                    appendLog(summary)
                     AgentBus.showAnswer(result.answer)
                     speak(result.answer.ifBlank { "Done!" })
+                } else if (result.stoppedReason == "no-decision" && !settings.useModel) {
+                    orbCaption.text = "Searching web for \"$goal\"…"
+                    ResearchHelper.researchAsync(this, goal) { answer ->
+                        runOnUiThread {
+                            orbCaption.text = answer
+                            appendLog("🔎 $answer")
+                            AgentBus.showAnswer(answer)
+                            speak(answer)
+                        }
+                    }
+                } else {
+                    val summary = "Stopped: ${result.answer}"
+                    orbCaption.text = summary
+                    appendLog(summary)
                 }
                 refreshStatus()
                 if (settings.keepListening && result.stoppedReason != "cancelled") startVoice()

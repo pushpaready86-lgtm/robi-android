@@ -83,10 +83,28 @@ object RulePlanner {
         }
         if (lower == "wait" || lower == "wait a bit") return Action(Action.Kind.WAIT)
 
+        val isSingleSegment = !segmentSplit.containsMatchIn(raw)
+
         // --- open <app> (direct intent, no model) -------------------------
         openRe.matchEntire(g)?.let { m ->
             val app = cleanTarget(m.groupValues[2])
-            if (app.isNotBlank() && !alreadyOpened(app)) return Action(Action.Kind.OPEN_APP, target = app)
+            if (app.isNotBlank()) {
+                if (!alreadyOpened(app)) return Action(Action.Kind.OPEN_APP, target = app)
+                if (isSingleSegment) return Action(Action.Kind.DONE, answer = "Opened $app.")
+            }
+        }
+
+        // --- bare known app name ("YouTube", "WhatsApp", "Camera") --------
+        val knownApps = setOf(
+            "clock", "youtube", "whatsapp", "settings", "camera", "google",
+            "chrome", "maps", "calendar", "calculator", "phone", "messages",
+            "photos", "gallery", "music", "spotify", "instagram", "telegram",
+            "gmail", "play store"
+        )
+        if (lower in knownApps) {
+            val appName = g.replaceFirstChar { it.uppercase() }
+            if (!alreadyOpened(appName)) return Action(Action.Kind.OPEN_APP, target = appName)
+            if (isSingleSegment) return Action(Action.Kind.DONE, answer = "Opened $appName.")
         }
 
         // --- search for <X> ----------------------------------------------
