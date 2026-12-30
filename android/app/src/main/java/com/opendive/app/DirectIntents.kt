@@ -93,7 +93,7 @@ object DirectIntents {
 
     /** Pure JVM-testable command parser. Returns null if not a direct intent. */
     fun parse(rawInput: String): Parsed? {
-        val g = rawInput.trim().replace(Regex("\\s+"), " ")
+        val g = TeluguCommands.cleanSpeech(rawInput)
         if (g.isEmpty()) return null
         val lower = g.lowercase()
 
@@ -252,6 +252,24 @@ object DirectIntents {
         return if (on) "Torch ON." else "Torch OFF."
     }
 
+    private fun placeCall(context: Context, number: String, label: String): String {
+        val hasCallPerm = context.checkSelfPermission(Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+        return if (hasCallPerm) {
+            context.startActivity(
+                Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            "Calling $label now."
+        } else {
+            context.startActivity(
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            "Opened dialer for $label. Enable Phone Call permission in Setup to call directly."
+        }
+    }
+
     /** Executes the direct intent and returns a short spoken reply, or null if not matched. */
     fun tryExecute(context: Context, rawInput: String): String? {
         val parsed = parse(rawInput) ?: return null
@@ -323,24 +341,14 @@ object DirectIntents {
                     val mm = parsed.minute.toString().padStart(2, '0')
                     "Setting alarm for $hh:$mm"
                 }
-                is Parsed.Dial -> {
-                    context.startActivity(
-                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${parsed.number}"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                    "Opening dialer for ${parsed.number}"
-                }
+                is Parsed.Dial -> placeCall(context, parsed.number, parsed.number)
                 is Parsed.CallContact -> {
                     if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                        return "Please allow Contacts permission first to call ${parsed.name}."
+                        return "Please allow Contacts permission in Setup to call ${parsed.name}."
                     }
                     val match = lookupContactPhone(context, parsed.name)
                         ?: return "Contact ${parsed.name} not found."
-                    context.startActivity(
-                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${match.second}"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                    "Calling ${match.first}"
+                    placeCall(context, match.second, match.first)
                 }
                 is Parsed.WhatsApp -> {
                     val isDigits = parsed.target.replace(Regex("[\\s+-]"), "").all { it.isDigit() }

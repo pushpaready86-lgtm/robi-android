@@ -72,6 +72,7 @@ class MainActivity : Activity() {
     private lateinit var ovlCardBtn: TextView
     private lateinit var micCardBtn: TextView
     private lateinit var contactsCardBtn: TextView
+    private lateinit var callCardBtn: TextView
     private lateinit var logView: TextView
     private lateinit var goButton: TextView
     private lateinit var stopButton: TextView
@@ -478,10 +479,12 @@ class MainActivity : Activity() {
         }
         micCardBtn = permRow("Microphone (Wake Word + Voice)") { ensureMicPermission() }
         contactsCardBtn = permRow("Contacts (Call & WhatsApp Names)") { ensureContactsPermission() }
+        callCardBtn = permRow("Direct Phone Call (Dial Immediately)") { ensureCallPermission() }
         permCard.addView(accCardBtn)
         permCard.addView(ovlCardBtn)
         permCard.addView(micCardBtn)
         permCard.addView(contactsCardBtn)
+        permCard.addView(callCardBtn)
         permCard.addView(TextView(this).apply {
             text = "Tip: Phone Settings → Apps → Earth Alexa → Battery → Unrestricted"
             textSize = 11f
@@ -647,6 +650,7 @@ class MainActivity : Activity() {
 
     private fun hasMicPermission() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     private fun hasContactsPermission() = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    private fun hasCallPermission() = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
 
     private fun ensureMicPermission(): Boolean {
         if (hasMicPermission()) return true
@@ -657,6 +661,12 @@ class MainActivity : Activity() {
     private fun ensureContactsPermission(): Boolean {
         if (hasContactsPermission()) return true
         requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
+        return false
+    }
+
+    private fun ensureCallPermission(): Boolean {
+        if (hasCallPermission()) return true
+        requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), REQ_CALL)
         return false
     }
 
@@ -679,6 +689,8 @@ class MainActivity : Activity() {
             startVoice()
         } else if (requestCode == REQ_CONTACTS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             appendLog("✓ Contacts granted!")
+        } else if (requestCode == REQ_CALL && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            appendLog("✓ Direct Phone Call granted! Calls will dial immediately.")
         }
     }
 
@@ -736,6 +748,7 @@ class MainActivity : Activity() {
         val ovl = OverlayService.canDraw(this)
         val mic = hasMicPermission()
         val contacts = hasContactsPermission()
+        val callOk = hasCallPermission()
 
         accCardBtn.text = if (acc) "✓ Accessibility Control: ON" else "⚠ Accessibility Control: TAP TO ENABLE"
         accCardBtn.setTextColor(if (acc) COL_GREEN else COL_WARN)
@@ -753,8 +766,12 @@ class MainActivity : Activity() {
         contactsCardBtn.setTextColor(if (contacts) COL_GREEN else COL_MUTED)
         contactsCardBtn.background = roundedBg(COL_BG, 12, if (contacts) COL_GREEN else COL_BORDER, 1)
 
+        callCardBtn.text = if (callOk) "✓ Direct Phone Call: ON" else "⚠ Direct Phone Call: TAP TO ENABLE"
+        callCardBtn.setTextColor(if (callOk) COL_GREEN else COL_WARN)
+        callCardBtn.background = roundedBg(COL_BG, 12, if (callOk) COL_GREEN else COL_WARN, 1)
+
         updateJarvisButton()
-        modeBadge.text = if (settings.useModel) "v2.1  •  AI: ${settings.model.take(16)}" else "v2.1  •  FAST WAKE: \"HEY ROCKEY\""
+        modeBadge.text = if (settings.useModel) "v2.2  •  AI: ${settings.model.take(16)}" else "v2.2  •  FAST WAKE: \"HEY ROCKEY\""
     }
 
     private fun saveSettings() {
@@ -1001,7 +1018,7 @@ class MainActivity : Activity() {
 
     private fun runAgent(fromQueue: Boolean = false) {
         saveSettings()
-        val rawGoal = goalInput.text.toString().trim()
+        val rawGoal = TeluguCommands.cleanSpeech(goalInput.text.toString())
         if (rawGoal.isEmpty()) {
             orbCaption.text = "Type or speak a command first!"
             return
@@ -1080,6 +1097,7 @@ class MainActivity : Activity() {
         private const val REQ_MIC = 43
         private const val REQ_NOTIF = 44
         private const val REQ_CONTACTS = 45
+        private const val REQ_CALL = 46
 
         private val COL_BG = Color.parseColor("#080C15")
         private val COL_CARD = Color.parseColor("#121A2B")

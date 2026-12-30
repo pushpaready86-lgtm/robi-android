@@ -335,7 +335,12 @@ class JarvisWakeService : Service(), VoskListener {
         }
     }
 
-    private fun executeCommand(cmd: String) {
+    private fun executeCommand(rawCmd: String) {
+        val cmd = TeluguCommands.cleanSpeech(rawCmd)
+        if (cmd.isEmpty()) {
+            returnToWakeMode(400L)
+            return
+        }
         AgentBus.log("▶ $cmd")
         updateNotification("Running: $cmd")
         AgentBus.showAnswer("Rockey: $cmd")

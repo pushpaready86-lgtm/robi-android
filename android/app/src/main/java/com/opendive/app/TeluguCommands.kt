@@ -125,16 +125,41 @@ object TeluguCommands {
         return appAliases[t] ?: appAliases[low] ?: t
     }
 
+    private val leadingFillerRe = Regex(
+        "^(?:please|can\\s+you|could\\s+you|will\\s+you|ok|okay|bro|mama|hey|దయచేసి|ప్లీజ్)\\s+",
+        RegexOption.IGNORE_CASE
+    )
+    private val trailingFillerRe = Regex(
+        "\\s+(?:please|now|ok|okay|right\\s+now|app|bro|mama|ప్లీజ్|ఇప్పుడే)$",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Cleans Android/Google STT transcripts so spoken commands match rules
+     * just as reliably as typed commands: strips punctuation, collapses
+     * whitespace, and removes polite filler prefixes/suffixes.
+     */
+    fun cleanSpeech(raw: String): String {
+        var s = raw.trim()
+            .replace(Regex("[.,!?;'\"“”‘’]+"), " ")
+            .replace(Regex("(?<!\\d):|:(?!\\d)"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        repeat(2) { s = leadingFillerRe.replace(s, "").trim() }
+        repeat(2) { s = trailingFillerRe.replace(s, "").trim() }
+        return s
+    }
+
     /** Returns true for Telugu/Tanglish stop commands. */
     fun isStopCommand(goal: String): Boolean {
-        val g = goal.trim().lowercase()
+        val g = cleanSpeech(goal).lowercase()
         return g == "aapu" || g == "aagu" || g == "stop chey" || g == "aapey" ||
             g == "ఆపు" || g == "ఆగు" || g == "ఆపేయి" || g == "స్టాప్"
     }
 
     /** Instant offline conversational replies (no API key needed). */
     fun instantReply(goal: String): String? {
-        val g = goal.trim().lowercase().removeSuffix("?").removeSuffix("!").trim()
+        val g = cleanSpeech(goal).lowercase()
         return when (g) {
             "hi", "hello", "hey", "namaskaram", "namaste", "నమస్కారం", "హలో", "హాయ్" ->
                 "Yes Rockey! Nenu ready, cheppu em cheyali?"
@@ -154,7 +179,7 @@ object TeluguCommands {
      * Leaves ordinary English commands untouched.
      */
     fun normalize(raw: String): String {
-        val g = raw.trim().replace(Regex("\\s+"), " ")
+        val g = cleanSpeech(raw)
         if (g.isEmpty()) return g
         val lower = g.lowercase()
 

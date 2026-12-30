@@ -53,4 +53,22 @@ class V2FeaturesTest {
         assertEquals("turn on torch", TeluguCommands.matchWakeWord("okay rockey turn on torch"))
         assertEquals("", TeluguCommands.matchWakeWord("background sound hey rockie"))
     }
+
+    @Test fun speechCleaningFixesVoiceCommands() {
+        assertEquals("open YouTube", TeluguCommands.cleanSpeech("please open YouTube."))
+        assertEquals("call Amma", TeluguCommands.cleanSpeech("ok, call Amma!"))
+        assertEquals("turn on torch", TeluguCommands.cleanSpeech("can you turn on torch?"))
+        assertEquals(
+            DirectIntents.Parsed.CallContact("Amma"),
+            DirectIntents.parse("please call Amma.")
+        )
+        assertEquals(
+            DirectIntents.Parsed.Torch(true),
+            DirectIntents.parse("hey, torch on please!")
+        )
+        assertEquals(
+            "open YouTube",
+            TeluguCommands.normalize("please YouTube open chey.")
+        )
+    }
 }
