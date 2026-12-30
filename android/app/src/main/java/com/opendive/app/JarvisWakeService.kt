@@ -96,10 +96,12 @@ class JarvisWakeService : Service(), VoskListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            Settings(this).jarvisWasActive = false
             AgentBus.log("Jarvis background stopped.")
             stopSelf()
             return START_NOT_STICKY
         }
+        Settings(this).jarvisWasActive = true
         return START_STICKY
     }
 
@@ -134,6 +136,11 @@ class JarvisWakeService : Service(), VoskListener {
         if (!ttsReady || !settings.ttsEnabled) return
         val clean = text.replace(Regex("[\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF]"), "").trim()
         if (clean.isEmpty()) return
+        val targetLocale = if (DirectIntents.isTeluguText(clean)) Locale("te", "IN") else Locale("en", "IN")
+        val res = tts?.setLanguage(targetLocale)
+        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.language = Locale.getDefault()
+        }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
     }
 

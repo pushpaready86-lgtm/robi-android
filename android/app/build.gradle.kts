@@ -11,8 +11,8 @@ android {
         applicationId = "com.rockey.earthalexa"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.5.0"
+        versionCode = 17
+        versionName = "2.0.0"
     }
 
     buildTypes {

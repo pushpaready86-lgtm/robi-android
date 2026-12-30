@@ -1,0 +1,41 @@
+package com.opendive.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class V2FeaturesTest {
+
+    @Test fun contactNameCallingParses() {
+        val c1 = DirectIntents.parse("Amma ki call chey") as? DirectIntents.Parsed.CallContact
+        assertEquals("Amma", c1?.name)
+
+        val c2 = DirectIntents.parse("call Ravi") as? DirectIntents.Parsed.CallContact
+        assertEquals("Ravi", c2?.name)
+
+        val c3 = DirectIntents.parse("రవి కి కాల్ చెయ్") as? DirectIntents.Parsed.CallContact
+        assertEquals("రవి", c3?.name)
+    }
+
+    @Test fun whatsAppDirectMessagesParse() {
+        val w1 = DirectIntents.parse("Ravi ki hi ani whatsapp pampu") as? DirectIntents.Parsed.WhatsApp
+        assertEquals("Ravi", w1?.target)
+        assertEquals("hi", w1?.message)
+
+        val w2 = DirectIntents.parse("send hello to 9876543210 on whatsapp") as? DirectIntents.Parsed.WhatsApp
+        assertEquals("9876543210", w2?.target)
+        assertEquals("hello", w2?.message)
+
+        val w3 = DirectIntents.parse("whatsapp amma good morning") as? DirectIntents.Parsed.WhatsApp
+        assertEquals("amma", w3?.target)
+        assertEquals("good morning", w3?.message)
+    }
+
+    @Test fun teluguScriptDetectionWorks() {
+        assertTrue(DirectIntents.isTeluguText("నమస్కారం రాకీ!"))
+        assertTrue(DirectIntents.isTeluguText("క్లాక్ ఓపెన్ చెయ్"))
+        assertFalse(DirectIntents.isTeluguText("Yes Rockey!"))
+        assertFalse(DirectIntents.isTeluguText("Opening YouTube"))
+    }
+}

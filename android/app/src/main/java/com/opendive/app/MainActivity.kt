@@ -25,15 +25,15 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 
 /**
- * Earth Alexa — Skydive-style dark OLED voice + screen agent for Android.
- * Wake word: "Rockey" (English & Telugu: "రాకీ").
- * Built with zero runtime dependencies for a fast, lightweight APK.
+ * Earth Alexa v2.0 — Skydive-style dark OLED voice + screen agent for Android.
+ * Wake word: "Hey Rockey" (English & Telugu: "రాకీ").
  */
 class MainActivity : Activity() {
 
@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var ttsCheck: CheckBox
     private lateinit var teluguVoiceCheck: CheckBox
     private lateinit var hybridVoiceCheck: CheckBox
+    private lateinit var autoStartCheck: CheckBox
 
     private lateinit var orbHalo: View
     private lateinit var orbButton: TextView
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var accPill: TextView
     private lateinit var ovlPill: TextView
     private lateinit var micPill: TextView
+    private lateinit var contactsPill: TextView
     private lateinit var jarvisBtn: TextView
     private lateinit var modeBadge: TextView
     private lateinit var logView: TextView
@@ -143,23 +145,31 @@ class MainActivity : Activity() {
             runAgent(fromQueue = queue)
         }
 
-        // ---- Header bar ----
+        // ---- Header bar with custom Earth Alexa logo ----
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val logoView = ImageView(this).apply {
+            setImageResource(R.drawable.earth_alexa_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = roundedBg(COL_CARD, 14, COL_CYAN, 1)
+            clipToOutline = true
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+        }
+        header.addView(logoView)
         val titleStack = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleStack.addView(TextView(this).apply {
             text = "Earth Alexa"
-            textSize = 24f
+            textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_TEXT)
         })
         modeBadge = TextView(this).apply {
-            text = "WAKE: \"ROCKEY\"  •  OFFLINE FAST"
+            text = "v2.0  •  WAKE: \"HEY ROCKEY\""
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_CYAN)
@@ -168,13 +178,25 @@ class MainActivity : Activity() {
         titleStack.addView(modeBadge)
         header.addView(titleStack)
 
+        val guideBtn = TextView(this).apply {
+            text = "?"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(COL_CYAN)
+            gravity = Gravity.CENTER
+            background = roundedBg(COL_CARD, 999, COL_CYAN, 1)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(8) }
+            setOnClickListener { showFeaturesGuide() }
+        }
+        header.addView(guideBtn)
+
         val settingsToggle = TextView(this).apply {
             text = "⚙"
-            textSize = 20f
+            textSize = 19f
             setTextColor(COL_TEXT)
             gravity = Gravity.CENTER
             background = roundedBg(COL_CARD, 999, COL_BORDER, 1)
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
             setOnClickListener {
                 val show = settingsContainer.visibility != View.VISIBLE
                 settingsContainer.visibility = if (show) View.VISIBLE else View.GONE
@@ -183,7 +205,7 @@ class MainActivity : Activity() {
         header.addView(settingsToggle)
         root.addView(header)
 
-        // ---- Live Setup Status Strip (3 tappable pills) ----
+        // ---- Live Setup Status Strip (4 tappable pills) ----
         val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -191,21 +213,25 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(14) }
         }
-        accPill = pill("Accessibility", COL_CARD, COL_WARN, COL_WARN) {
+        accPill = pill("Control", COL_CARD, COL_WARN, COL_WARN) {
             startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        ovlPill = pill("Pearl Overlay", COL_CARD, COL_MUTED, COL_BORDER) {
+        }.apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
+        ovlPill = pill("Popup", COL_CARD, COL_MUTED, COL_BORDER) {
             if (!OverlayService.canDraw(this)) {
                 startActivity(Intent(AndroidSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             } else {
                 startService(Intent(this, OverlayService::class.java))
-                appendLog("Floating pearl active — drag it anywhere!")
+                appendLog("Mini popup active (no cursor!).")
             }
-        }
+        }.apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
         micPill = pill("Mic", COL_CARD, COL_WARN, COL_WARN) { ensureMicPermission() }
-        statusRow.addView(accPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        statusRow.addView(ovlPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        statusRow.addView(micPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f))
+            .apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
+        contactsPill = pill("Contacts", COL_CARD, COL_MUTED, COL_BORDER) { ensureContactsPermission() }
+            .apply { textSize = 11f; setPadding(dp(6), dp(8), dp(6), dp(8)) }
+        statusRow.addView(accPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) })
+        statusRow.addView(ovlPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(5) })
+        statusRow.addView(micPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f).apply { rightMargin = dp(5) })
+        statusRow.addView(contactsPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(statusRow)
 
         // ---- Jarvis Always-On Background Mode Toggle ----
@@ -326,16 +352,19 @@ class MainActivity : Activity() {
         ttsCheck = styledCheck("Speak replies aloud (TTS — \"Yes Rockey!\")", settings.ttsEnabled)
         teluguVoiceCheck = styledCheck("Telugu voice mode (te-IN)", settings.teluguVoice)
         keepListenCheck = styledCheck("Keep listening hands-free", settings.keepListening)
+        autoStartCheck = styledCheck("Auto-start Jarvis after phone restart", settings.autoStartOnBoot)
         wakeWordCheck.setOnCheckedChangeListener { _, v -> settings.wakeWordEnabled = v }
         hybridVoiceCheck.setOnCheckedChangeListener { _, v -> settings.hybridVoice = v }
         ttsCheck.setOnCheckedChangeListener { _, v -> settings.ttsEnabled = v }
         teluguVoiceCheck.setOnCheckedChangeListener { _, v -> settings.teluguVoice = v }
         keepListenCheck.setOnCheckedChangeListener { _, v -> settings.keepListening = v }
+        autoStartCheck.setOnCheckedChangeListener { _, v -> settings.autoStartOnBoot = v }
         voiceCard.addView(wakeWordCheck)
         voiceCard.addView(hybridVoiceCheck)
         voiceCard.addView(ttsCheck)
         voiceCard.addView(teluguVoiceCheck)
         voiceCard.addView(keepListenCheck)
+        voiceCard.addView(autoStartCheck)
         root.addView(voiceCard)
 
         // ---- Collapsible AI / API Settings Card (hidden by default!) ----
@@ -520,10 +549,59 @@ class MainActivity : Activity() {
     private fun hasMicPermission(): Boolean =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
+    private fun hasContactsPermission(): Boolean =
+        checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
     private fun ensureMicPermission(): Boolean {
         if (hasMicPermission()) return true
         requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
         return false
+    }
+
+    private fun ensureContactsPermission(): Boolean {
+        if (hasContactsPermission()) return true
+        requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), REQ_CONTACTS)
+        return false
+    }
+
+    private fun showFeaturesGuide() {
+        val msg = """
+            🎙 WAKE WORD (Jarvis Mode)
+            • Tap "Jarvis Background" button to turn ON.
+            • Use any app (WhatsApp / YouTube / Home).
+            • Say: "Hey Rockey open Clock"
+            • Or say "Hey Rockey" → wait for "Yes Rockey!" → speak command.
+            • Zero cursor dot — only a small popup pill at top!
+
+            📞 CALLING & WHATSAPP (Enable Contacts pill)
+            • "Amma ki call chey" / "call Ravi"
+            • "Ravi ki hi ani whatsapp pampu"
+            • "send hello to 9876543210 on whatsapp"
+
+            ⚡ INSTANT ACTIONS (No API Key Needed)
+            • "volume penchu" / "volume tagginchu" / "mute chey"
+            • "time enti" / "ee roju date enti" / "battery entha"
+            • "6:30 am ki alarm pettu"
+            • "youtube lo telugu songs play chey"
+            • "maps lo hyderabad airport vethuku"
+
+            🇮🇳 TELUGU & TANGLISH APPS
+            • "clock open chey" / "క్లాక్ ఓపెన్ చెయ్"
+            • "selfie teeyu" / "torch on chey"
+            • "venakki vellu" / "home ki vellu" / "kindaki scroll chey"
+            • "namaskaram" / "nuvvu evaru"
+
+            🧠 FULL AI POWER (Optional Free Key)
+            • Tap ⚙ → Google Gemini → paste free key from aistudio.google.com/apikey.
+
+            🔋 IMPORTANT FOR BACKGROUND
+            • Phone Settings → Apps → Earth Alexa → Battery → Unrestricted.
+        """.trimIndent()
+        AlertDialog.Builder(this)
+            .setTitle("Earth Alexa v2.0 — Guide")
+            .setMessage(msg)
+            .setPositiveButton("Got it!", null)
+            .show()
     }
 
     private fun onOrbTapped() {
@@ -548,11 +626,14 @@ class MainActivity : Activity() {
             startVoice()
         } else if (requestCode == REQ_MIC) {
             appendLog("Mic permission denied — you can still tap quick buttons or type.")
+        } else if (requestCode == REQ_CONTACTS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            appendLog("✓ Contacts granted — try \"Amma ki call chey\"!")
         }
     }
 
     private fun toggleJarvis() {
         if (JarvisWakeService.isRunning) {
+            settings.jarvisWasActive = false
             stopService(Intent(this, JarvisWakeService::class.java))
             appendLog("Stopping Jarvis background…")
             voiceHandler.postDelayed({ refreshStatus() }, 300)
@@ -568,6 +649,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
         }
         try {
+            settings.jarvisWasActive = true
             val svc = Intent(this, JarvisWakeService::class.java)
             startForegroundService(svc)
             appendLog("⚡ Starting Jarvis offline background engine…")
@@ -587,19 +669,24 @@ class MainActivity : Activity() {
         val acc = DiveAccessibilityService.isEnabled(this)
         val ovl = OverlayService.canDraw(this)
         val mic = hasMicPermission()
+        val contacts = hasContactsPermission()
         val jarvisOn = JarvisWakeService.isRunning
 
-        accPill.text = if (acc) "✓ Control ON" else "⚠ Control OFF"
+        accPill.text = if (acc) "✓ Control" else "⚠ Control"
         accPill.setTextColor(if (acc) COL_GREEN else COL_WARN)
         accPill.background = roundedBg(COL_CARD, 999, if (acc) COL_GREEN else COL_WARN, 1)
 
-        ovlPill.text = if (ovl) "✓ Pearl ON" else "○ Pearl OFF"
+        ovlPill.text = if (ovl) "✓ Popup" else "○ Popup"
         ovlPill.setTextColor(if (ovl) COL_GREEN else COL_MUTED)
         ovlPill.background = roundedBg(COL_CARD, 999, if (ovl) COL_GREEN else COL_BORDER, 1)
 
-        micPill.text = if (mic) "✓ Mic ON" else "⚠ Mic OFF"
+        micPill.text = if (mic) "✓ Mic" else "⚠ Mic"
         micPill.setTextColor(if (mic) COL_GREEN else COL_WARN)
         micPill.background = roundedBg(COL_CARD, 999, if (mic) COL_GREEN else COL_WARN, 1)
+
+        contactsPill.text = if (contacts) "✓ Contacts" else "○ Contacts"
+        contactsPill.setTextColor(if (contacts) COL_GREEN else COL_MUTED)
+        contactsPill.background = roundedBg(COL_CARD, 999, if (contacts) COL_GREEN else COL_BORDER, 1)
 
         jarvisBtn.text = if (jarvisOn) {
             "🟢 Jarvis ACTIVE — Say \"Hey Rockey\" in any app! (Tap to Stop)"
@@ -610,9 +697,9 @@ class MainActivity : Activity() {
         jarvisBtn.background = roundedBg(COL_CARD, 999, if (jarvisOn) COL_GREEN else COL_CYAN, 1)
 
         modeBadge.text = if (settings.useModel) {
-            "WAKE: \"ROCKEY\"  •  AI: ${settings.model.take(18)}"
+            "v2.0  •  AI: ${settings.model.take(16)}"
         } else {
-            "WAKE: \"ROCKEY\"  •  OFFLINE FAST"
+            "v2.0  •  WAKE: \"HEY ROCKEY\""
         }
     }
 
@@ -628,6 +715,7 @@ class MainActivity : Activity() {
         settings.hybridVoice = hybridVoiceCheck.isChecked
         settings.ttsEnabled = ttsCheck.isChecked
         settings.teluguVoice = teluguVoiceCheck.isChecked
+        settings.autoStartOnBoot = autoStartCheck.isChecked
     }
 
     private fun appendLog(line: String) {
@@ -645,6 +733,11 @@ class MainActivity : Activity() {
         if (!ttsReady || !::ttsCheck.isInitialized || !ttsCheck.isChecked) return
         val clean = text.replace(Regex("[\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF]"), "").trim()
         if (clean.isEmpty()) return
+        val targetLocale = if (DirectIntents.isTeluguText(clean)) Locale("te", "IN") else Locale("en", "IN")
+        val res = tts?.setLanguage(targetLocale)
+        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts?.language = Locale.getDefault()
+        }
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "earth_alexa_${System.currentTimeMillis()}")
     }
 
@@ -1003,6 +1096,7 @@ class MainActivity : Activity() {
         private const val REQ_VOICE = 42
         private const val REQ_MIC = 43
         private const val REQ_NOTIF = 44
+        private const val REQ_CONTACTS = 45
 
         private val COL_BG = Color.parseColor("#090D16")
         private val COL_CARD = Color.parseColor("#131A2A")

@@ -112,6 +112,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("hybrid_voice", true)
         set(v) = prefs.edit().putBoolean("hybrid_voice", v).apply()
 
+    /** Auto-restart Jarvis background listener after phone reboot. */
+    var autoStartOnBoot: Boolean
+        get() = prefs.getBoolean("auto_start_on_boot", true)
+        set(v) = prefs.edit().putBoolean("auto_start_on_boot", v).apply()
+
+    /** Remembers whether Jarvis was intentionally active before reboot. */
+    var jarvisWasActive: Boolean
+        get() = prefs.getBoolean("jarvis_was_active", false)
+        set(v) = prefs.edit().putBoolean("jarvis_was_active", v).apply()
+
     // ------------------------------------------------------------- providers
 
     fun providerById(id: String): ProviderPreset =

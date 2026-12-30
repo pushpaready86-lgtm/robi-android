@@ -1,11 +1,14 @@
 package com.opendive.app
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -18,7 +21,8 @@ import java.util.Locale
  * - Direct YouTube search/play
  * - Direct Google Maps search/navigation
  * - Direct Alarm setting
- * - Safe phone dialer (pre-fills number)
+ * - Direct numeric dialer AND contact-name calling (READ_CONTACTS)
+ * - Direct WhatsApp message launcher (number or contact name)
  */
 object DirectIntents {
 
@@ -33,7 +37,12 @@ object DirectIntents {
         data class Maps(val place: String) : Parsed()
         data class Alarm(val hour24: Int, val minute: Int) : Parsed()
         data class Dial(val number: String) : Parsed()
+        data class CallContact(val name: String) : Parsed()
+        data class WhatsApp(val target: String, val message: String) : Parsed()
     }
+
+    /** True when text contains Telugu script characters (U+0C00..U+0C7F). */
+    fun isTeluguText(text: String): Boolean = text.any { it in '\u0C00'..'\u0C7F' }
 
     private val ytRe = Regex(
         "^(?:youtube\\s+(?:lo|search|play)|play\\s+on\\s+youtube|యూట్యూబ్\\s+లో)\\s+(.+?)(?:\\s+(?:play\\s+chey|search\\s+chey|pettu|ప్లే\\s+చెయ్|వెతుకు))?$",
@@ -53,6 +62,26 @@ object DirectIntents {
     )
     private val callNumRe = Regex(
         "(?:call|dial|కాల్)\\s+(\\+?\\d[\\d\\s-]{5,})|(\\+?\\d[\\d\\s-]{5,})\\s*(?:ki|కి)?\\s*(?:call|కాల్)",
+        RegexOption.IGNORE_CASE
+    )
+    private val callNamePrefixRe = Regex(
+        "^(?:call|dial|phone)\\s+([\\p{L}\\p{M}][\\p{L}\\p{M}\\s.]{1,30})$",
+        RegexOption.IGNORE_CASE
+    )
+    private val callNameTeluguRe = Regex(
+        "^([\\p{L}\\p{M}][\\p{L}\\p{M}\\s.]{1,30}?)\\s+(?:ki|కి)\\s+(?:call|కాల్)(?:\\s+(?:chey|cheyyi|cheyandi|చెయ్|చేయి))?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val waTanglishRe = Regex(
+        "^([\\p{L}\\p{M}\\d+][\\p{L}\\p{M}\\d+\\s-]{1,30}?)\\s+(?:ki|కి)\\s+(.+?)\\s+(?:ani\\s+|అని\\s+)?(?:whatsapp|వాట్సాప్)(?:\\s+(?:message|msg|మెసేజ్))?(?:\\s+(?:pampu|send|chey|పంపు))?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val waSendRe = Regex(
+        "^send\\s+(.+?)\\s+to\\s+([\\p{L}\\p{M}\\d+][\\p{L}\\p{M}\\d+\\s-]{1,30}?)\\s+on\\s+whatsapp$",
+        RegexOption.IGNORE_CASE
+    )
+    private val waShortRe = Regex(
+        "^whatsapp\\s+([\\p{L}\\p{M}\\d+]+)\\s+(.+)$",
         RegexOption.IGNORE_CASE
     )
 
@@ -88,6 +117,25 @@ object DirectIntents {
         if (lower.contains("battery") && (lower.contains("level") || lower.contains("percent") || lower.contains("entha") || lower == "battery") ||
             lower.contains("బ్యాటరీ ఎంత")
         ) return Parsed.Battery
+
+        // WhatsApp direct message (check before generic rules)
+        waSendRe.matchEntire(g)?.let { m ->
+            val msg = m.groupValues[1].trim()
+            val target = m.groupValues[2].trim()
+            if (msg.isNotBlank() && target.isNotBlank()) return Parsed.WhatsApp(target, msg)
+        }
+        waTanglishRe.matchEntire(g)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val msg = m.groupValues[2].trim()
+            if (msg.isNotBlank() && target.isNotBlank()) return Parsed.WhatsApp(target, msg)
+        }
+        waShortRe.matchEntire(g)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val msg = m.groupValues[2].trim()
+            if (target.lowercase() !in setOf("open", "teruvu", "chey") && msg.isNotBlank()) {
+                return Parsed.WhatsApp(target, msg)
+            }
+        }
 
         // YouTube direct search/play
         ytSuffixRe.matchEntire(g)?.let { m ->
@@ -125,7 +173,49 @@ object DirectIntents {
             if (num.length >= 6) return Parsed.Dial(num)
         }
 
+        // Safe contact-name dialer
+        callNameTeluguRe.matchEntire(g)?.let { m ->
+            val name = m.groupValues[1].trim()
+            if (name.isNotBlank()) return Parsed.CallContact(name)
+        }
+        callNamePrefixRe.matchEntire(g)?.let { m ->
+            val name = m.groupValues[1].trim()
+            if (name.isNotBlank() && name.lowercase() !in setOf("back", "home", "me")) {
+                return Parsed.CallContact(name)
+            }
+        }
+
         return null
+    }
+
+    /** Looks up a contact phone number by partial display name (requires READ_CONTACTS). */
+    private fun lookupContactPhone(context: Context, nameQuery: String): Pair<String, String>? {
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        val sel = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?"
+        val args = arrayOf("%$nameQuery%")
+        context.contentResolver.query(uri, projection, sel, args, null)?.use { cur ->
+            if (cur.moveToFirst()) {
+                val foundName = cur.getString(0) ?: nameQuery
+                val foundNum = cur.getString(1)?.replace(Regex("[\\s-]"), "") ?: return null
+                return foundName to foundNum
+            }
+        }
+        return null
+    }
+
+    private fun normalizeWhatsAppNumber(raw: String): String {
+        val digits = raw.replace(Regex("[^0-9]"), "")
+        return when {
+            digits.length == 10 -> "91$digits" // default India country code for 10-digit numbers
+            else -> digits
+        }
     }
 
     /** Executes the direct intent and returns a short spoken reply, or null if not matched. */
@@ -170,18 +260,12 @@ object DirectIntents {
                 }
                 is Parsed.YouTube -> {
                     val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(parsed.query))
-                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     "Opening YouTube for ${parsed.query}"
                 }
                 is Parsed.Maps -> {
                     val uri = Uri.parse("geo:0,0?q=" + Uri.encode(parsed.place))
-                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     "Opening Maps for ${parsed.place}"
                 }
                 is Parsed.Alarm -> {
@@ -197,11 +281,42 @@ object DirectIntents {
                     "Setting alarm for $hh:$mm"
                 }
                 is Parsed.Dial -> {
-                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${parsed.number}")).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(intent)
+                    context.startActivity(
+                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${parsed.number}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
                     "Opening dialer for ${parsed.number}"
+                }
+                is Parsed.CallContact -> {
+                    if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                        return "Please allow Contacts permission first to call ${parsed.name}."
+                    }
+                    val match = lookupContactPhone(context, parsed.name)
+                        ?: return "Contact ${parsed.name} not found."
+                    context.startActivity(
+                        Intent(Intent.ACTION_DIAL, Uri.parse("tel:${match.second}"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    "Calling ${match.first}"
+                }
+                is Parsed.WhatsApp -> {
+                    val isDigits = parsed.target.replace(Regex("[\\s+-]"), "").all { it.isDigit() }
+                    val numInfo = if (isDigits) {
+                        parsed.target to normalizeWhatsAppNumber(parsed.target)
+                    } else {
+                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                            return "Please allow Contacts permission first to message ${parsed.target} on WhatsApp."
+                        }
+                        val found = lookupContactPhone(context, parsed.target)
+                            ?: return "Contact ${parsed.target} not found."
+                        found.first to normalizeWhatsAppNumber(found.second)
+                    }
+                    val url = "https://api.whatsapp.com/send?phone=${numInfo.second}&text=${Uri.encode(parsed.message)}"
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                    "Opening WhatsApp for ${numInfo.first}"
                 }
             }
         } catch (e: Exception) {
