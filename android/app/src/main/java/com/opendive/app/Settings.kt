@@ -37,7 +37,7 @@ class Settings(context: Context) {
     }
 
     var activeProviderId: String
-        get() = prefs.getString(KEY_ACTIVE, "arena") ?: "arena"
+        get() = prefs.getString(KEY_ACTIVE, "google") ?: "google"
         set(v) = prefs.edit().putString(KEY_ACTIVE, v).apply()
 
     /** The active provider's preset (built-in or custom). */

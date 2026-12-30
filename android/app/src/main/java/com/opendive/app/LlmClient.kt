@@ -33,12 +33,13 @@ class HttpChatClient(
 
     /** Authorization header(s) for this provider's format. */
     private fun HttpURLConnection.applyAuth() {
-        if (apiKey.isBlank()) return
+        val cleanKey = apiKey.trim()
+        if (cleanKey.isEmpty()) return
         if (format == ApiFormat.ANTHROPIC) {
-            setRequestProperty("x-api-key", apiKey)
+            setRequestProperty("x-api-key", cleanKey)
             setRequestProperty("anthropic-version", "2023-06-28")
         } else {
-            setRequestProperty("Authorization", "Bearer $apiKey")
+            setRequestProperty("Authorization", "Bearer $cleanKey")
         }
     }
 

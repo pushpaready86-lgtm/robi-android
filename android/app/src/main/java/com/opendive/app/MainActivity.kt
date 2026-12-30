@@ -75,6 +75,8 @@ class MainActivity : Activity() {
     private lateinit var contactsCardBtn: TextView
     private lateinit var callCardBtn: TextView
     private lateinit var smsCardBtn: TextView
+    private lateinit var apiStatusView: TextView
+    private lateinit var providerHintView: TextView
     private lateinit var logView: TextView
     private lateinit var goButton: TextView
     private lateinit var stopButton: TextView
@@ -532,14 +534,61 @@ class MainActivity : Activity() {
         useModelCheck = styledCheck("Enable AI model planner (OFF = offline fast)", settings.useModel)
         attachCheck = styledCheck("Attach screenshot (vision models only)", settings.attachScreenshot)
         midCheck = styledCheck("Auto-run when speech pauses", settings.startOnPartial)
+        useModelCheck.setOnCheckedChangeListener { _, v -> settings.useModel = v; refreshStatus() }
+        attachCheck.setOnCheckedChangeListener { _, v -> settings.attachScreenshot = v }
+        midCheck.setOnCheckedChangeListener { _, v -> settings.startOnPartial = v }
         aiCard.addView(useModelCheck)
         aiCard.addView(attachCheck)
         aiCard.addView(midCheck)
         urlInput = styledField(aiCard, "Base URL", settings.baseUrl)
         modelInput = styledField(aiCard, "Model name", settings.model)
-        keyInput = styledField(aiCard, "API Key (Gemini / OpenRouter / Arena)", settings.apiKey).apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+        aiCard.addView(TextView(this).apply {
+            text = "API Key (Gemini / OpenRouter / Groq / Arena)"
+            textSize = 12f
+            setTextColor(COL_MUTED)
+            setPadding(0, dp(8), 0, dp(2))
+        })
+        val keyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
+        keyInput = EditText(this).apply {
+            setText(settings.apiKey)
+            setSingleLine(true)
+            setTextColor(COL_TEXT)
+            hint = "Paste key here (AIza... / sk-...)"
+            setHintTextColor(Color.parseColor("#6E7C99"))
+            background = roundedBg(COL_BG, 12, COL_BORDER, 1)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            textSize = 13f
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        var keyVisible = false
+        val eyeBtn = pill("👁", COL_BG, COL_TEXT, COL_BORDER) {
+            keyVisible = !keyVisible
+            keyInput.inputType = if (keyVisible) {
+                android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            } else {
+                android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            keyInput.setSelection(keyInput.text?.length ?: 0)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(38)).apply { leftMargin = dp(6) }
+        }
+        keyRow.addView(keyInput)
+        keyRow.addView(eyeBtn)
+        aiCard.addView(keyRow)
+
+        providerHintView = TextView(this).apply {
+            text = settings.activeProvider.keyHint
+            textSize = 11f
+            setTextColor(COL_MUTED)
+            setPadding(0, dp(5), 0, 0)
+        }
+        aiCard.addView(providerHintView)
+
         val apiRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
@@ -549,6 +598,18 @@ class MainActivity : Activity() {
         apiRow.addView(pill("Find Models", COL_BG, COL_TEXT, COL_BORDER) { findModels() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         aiCard.addView(apiRow)
+
+        apiStatusView = TextView(this).apply {
+            text = "Status: Not tested yet. Paste key & tap Test API."
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(COL_MUTED)
+            background = roundedBg(COL_BG, 10, COL_BORDER, 1)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(8) }
+        }
+        aiCard.addView(apiStatusView)
 
         providerListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         aiCard.addView(providerListContainer)
@@ -795,7 +856,7 @@ class MainActivity : Activity() {
         smsCardBtn.background = roundedBg(COL_BG, 12, if (smsOk) COL_GREEN else COL_BORDER, 1)
 
         updateJarvisButton()
-        modeBadge.text = if (settings.useModel) "v2.4  •  AI: ${settings.model.take(16)}" else "v2.4  •  FAST WAKE: \"HEY ROCKEY\""
+        modeBadge.text = if (settings.useModel) "v2.5  •  AI: ${settings.model.take(16)}" else "v2.5  •  FAST WAKE: \"HEY ROCKEY\""
     }
 
     private fun saveSettings() {
@@ -953,12 +1014,55 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun autoDetectProviderForKey(key: String) {
+        val k = key.trim()
+        val targetId = when {
+            k.startsWith("AIza") && !urlInput.text.toString().contains("generativelanguage.googleapis.com") -> "google"
+            k.startsWith("sk-or-") && !urlInput.text.toString().contains("openrouter.ai") -> "openrouter"
+            k.startsWith("gsk_") && !urlInput.text.toString().contains("groq.com") -> "groq"
+            else -> return
+        }
+        val preset = settings.providerById(targetId)
+        settings.activeProviderId = preset.id
+        urlInput.setText(preset.baseUrl)
+        modelInput.setText(preset.defaultModel)
+        if (::providerHintView.isInitialized) providerHintView.text = preset.keyHint
+        refreshProviderButtons()
+        appendLog("Auto-selected ${preset.name} based on your API key format.")
+    }
+
+    private fun setApiStatus(text: String, color: Int) {
+        if (!::apiStatusView.isInitialized) return
+        apiStatusView.text = text
+        apiStatusView.setTextColor(color)
+        apiStatusView.background = roundedBg(COL_BG, 10, color, 1)
+    }
+
     private fun testApi() {
+        val k = keyInput.text.toString().trim()
+        keyInput.setText(k)
+        autoDetectProviderForKey(k)
         saveSettings()
+        if (settings.apiKey.isBlank() && settings.activeProvider.requiresKey) {
+            val msg = "✗ Paste your API key first!"
+            setApiStatus(msg, COL_DANGER)
+            appendLog(msg)
+            return
+        }
+        setApiStatus("⏳ Testing ${settings.activeProvider.name}…", COL_CYAN)
         appendLog("Testing ${settings.baseUrl} …")
         Thread {
             val result = HttpChatClient(settings.baseUrl, settings.model, settings.apiKey, settings.activeFormat).ping()
-            runOnUiThread { appendLog(result); refreshStatus() }
+            val ok = result.startsWith("Connected")
+            runOnUiThread {
+                setApiStatus(if (ok) "✓ $result" else "✗ $result", if (ok) COL_GREEN else COL_DANGER)
+                appendLog(result)
+                if (ok && !useModelCheck.isChecked) {
+                    useModelCheck.isChecked = true
+                    settings.useModel = true
+                }
+                refreshStatus()
+            }
         }.start()
     }
 
@@ -972,6 +1076,7 @@ class MainActivity : Activity() {
         urlInput.setText(settings.baseUrl)
         modelInput.setText(settings.model)
         keyInput.setText(settings.apiKey)
+        if (::providerHintView.isInitialized) providerHintView.text = settings.activeProvider.keyHint
         refreshProviderButtons()
         refreshStatus()
     }
@@ -980,7 +1085,7 @@ class MainActivity : Activity() {
         saveSettings()
         settings.activeProviderId = p.id
         reloadProviderFields()
-        useModelCheck.isChecked = true
+        setApiStatus("Selected ${p.name}. Paste key & tap Test API.", COL_CYAN)
         appendLog("Provider: ${p.name}")
     }
 
@@ -1028,15 +1133,33 @@ class MainActivity : Activity() {
     }
 
     private fun findModels() {
+        val k = keyInput.text.toString().trim()
+        keyInput.setText(k)
+        autoDetectProviderForKey(k)
         saveSettings()
+        setApiStatus("⏳ Fetching models from ${settings.activeProvider.name}…", COL_CYAN)
         Thread {
             val result = HttpChatClient(settings.baseUrl, settings.model, settings.apiKey, settings.activeFormat).listModels()
             runOnUiThread {
-                if (result.ids.isEmpty()) appendLog("No models returned.")
-                else AlertDialog.Builder(this)
-                    .setTitle("Pick a model")
-                    .setItems(result.ids.toTypedArray()) { _, which -> modelInput.setText(result.ids[which]) }
-                    .setNegativeButton("Cancel", null).show()
+                if (result.ids.isEmpty()) {
+                    val err = result.error ?: "No models returned — check Base URL & API key."
+                    setApiStatus("✗ $err", COL_DANGER)
+                    appendLog("Find Models failed: $err")
+                    AlertDialog.Builder(this)
+                        .setTitle("Could not load models")
+                        .setMessage(err)
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    setApiStatus("✓ Found ${result.ids.size} models. Tap one to select.", COL_GREEN)
+                    AlertDialog.Builder(this)
+                        .setTitle("Pick a model (${result.ids.size})")
+                        .setItems(result.ids.toTypedArray()) { _, which ->
+                            modelInput.setText(result.ids[which])
+                            saveSettings()
+                            setApiStatus("✓ Model set: ${result.ids[which]}", COL_GREEN)
+                        }
+                        .setNegativeButton("Cancel", null).show()
+                }
             }
         }.start()
     }
