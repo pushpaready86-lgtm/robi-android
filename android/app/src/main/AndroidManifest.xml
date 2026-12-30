@@ -14,7 +14,7 @@
     </queries>
 
     <application
-        android:label="RoBi"
+        android:label="Earth Alexa"
         android:theme="@style/AppTheme"
         android:supportsRtl="true"
         android:allowBackup="false"
@@ -32,7 +32,7 @@
 
         <service
             android:name=".DiveAccessibilityService"
-            android:label="RoBi Control"
+            android:label="Earth Alexa Control"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -45,7 +45,7 @@
 
         <service
             android:name=".DiveTileService"
-            android:label="RoBi"
+            android:label="Earth Alexa"
             android:icon="@drawable/ic_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
@@ -59,7 +59,7 @@
 
         <service
             android:name=".OverlayService"
-            android:label="RoBi pearl"
+            android:label="Earth Alexa pearl"
             android:exported="false" />
 
     </application>

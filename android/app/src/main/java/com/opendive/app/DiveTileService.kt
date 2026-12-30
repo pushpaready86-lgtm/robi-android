@@ -15,7 +15,7 @@ class DiveTileService : TileService() {
         super.onStartListening()
         val t = qsTile ?: return
         t.state = if (AgentBus.running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        t.label = "RoBi"
+        t.label = "Earth Alexa"
         t.updateTile()
     }
 

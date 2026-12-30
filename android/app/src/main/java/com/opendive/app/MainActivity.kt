@@ -38,6 +38,7 @@ class MainActivity : Activity() {
     private lateinit var attachCheck: CheckBox
     private lateinit var midCheck: CheckBox
     private lateinit var keepListenCheck: CheckBox
+    private lateinit var wakeWordCheck: CheckBox
     private var partialDebounce: Runnable? = null
     private val voiceHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private lateinit var logView: TextView
@@ -68,14 +69,14 @@ class MainActivity : Activity() {
         }
 
         root.addView(TextView(this).apply {
-            text = "RoBi — Rockey's AI phone agent"
+            text = "Earth Alexa — Wake word: \"Rockey\""
             textSize = 20f
         })
         statusView = TextView(this).apply { textSize = 13f; setPadding(0, 6, 0, 10) }
         root.addView(statusView)
 
         goalInput = EditText(this).apply {
-            hint = "Tell RoBi what to do… e.g. Open Clock and tap Timer"
+            hint = "Say \"Rockey open Clock\" or type here…"
             setSingleLine(false); minLines = 2
         }
         root.addView(goalInput)
@@ -163,7 +164,7 @@ class MainActivity : Activity() {
 
         root.addView(section("Setup (one time)"))
         root.addView(Button(this).apply {
-            text = "1 · Enable RoBi Accessibility…"
+            text = "1 · Enable Earth Alexa Accessibility…"
             setOnClickListener { startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
         root.addView(Button(this).apply {
@@ -250,6 +251,22 @@ class MainActivity : Activity() {
         partialDebounce = null
     }
 
+    private val wakeWordRegex = Regex(
+        "^(?:hey\\s+|hi\\s+|ok\\s+|okay\\s+)?(?:rockey|rocky)[,\\s:.-]*",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Checks if spoken text starts with the wake word "Rockey" (also accepts
+     * "Rocky" since Android STT commonly spells it that way).
+     * Returns the stripped command, "" if only the wake word was spoken,
+     * or null if the wake word was not detected.
+     */
+    private fun matchWakeWord(spoken: String): String? {
+        val m = wakeWordRegex.find(spoken.trim()) ?: return null
+        return spoken.trim().substring(m.range.last + 1).trim()
+    }
+
     /**
      * Mid-command start (v0.7): partial transcripts update live, and when
      * speech pauses ~800ms with a multi-word command formed, the task
@@ -257,7 +274,11 @@ class MainActivity : Activity() {
      * While a task is running this becomes a barge-in redirect instead.
      */
     private fun onSpeechPartial(t: String) {
-        goalInput.setText(t)
+        val cmd = if (wakeWordCheck.isChecked) {
+            matchWakeWord(t) ?: return
+        } else t
+        if (cmd.isEmpty()) return
+        goalInput.setText(cmd)
         if (!midCheck.isChecked) return
         cancelPartialDebounce()
         val r = Runnable {
@@ -297,8 +318,23 @@ class MainActivity : Activity() {
                     val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     cancelPartialDebounce()
                     if (!t.isNullOrBlank()) {
-                        goalInput.setText(t); appendLog("Heard: $t")
-                        if (midCheck.isChecked) runAgent() // hands-free start (or barge-in redirect)
+                        if (wakeWordCheck.isChecked) {
+                            val cmd = matchWakeWord(t)
+                            if (cmd == null) {
+                                appendLog("Ignored (say \"Rockey\" first): $t")
+                            } else if (cmd.isEmpty()) {
+                                appendLog("Wake word \"Rockey\" heard! Listening for command…")
+                                sr.destroy(); if (recognizer === sr) recognizer = null
+                                voiceHandler.postDelayed({ startVoice() }, 250)
+                                return
+                            } else {
+                                goalInput.setText(cmd); appendLog("Rockey heard: $cmd")
+                                if (midCheck.isChecked) runAgent()
+                            }
+                        } else {
+                            goalInput.setText(t); appendLog("Heard: $t")
+                            if (midCheck.isChecked) runAgent() // hands-free start (or barge-in redirect)
+                        }
                     }
                     sr.destroy(); if (recognizer === sr) recognizer = null
                 }
@@ -313,7 +349,7 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "What should RoBi do?")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Earth Alexa do?")
             }
             appendLog("Listening… speak now.")
             sr.startListening(intent)
@@ -327,7 +363,7 @@ class MainActivity : Activity() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "What should RoBi do?")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "What should Earth Alexa do?")
         }
         try { startActivityForResult(intent, REQ_VOICE) }
         catch (e: Exception) { appendLog("Voice input not available on this device — type instead.") }
@@ -490,7 +526,7 @@ class MainActivity : Activity() {
         }
         val driver = DiveAccessibilityService.instance
         if (driver == null) {
-            appendLog("Accessibility service is not on yet — tap \u201c1 · Enable RoBi Accessibility\u201d, turn on RoBi, then Go.")
+            appendLog("Accessibility service is not on yet — tap \u201c1 · Enable Earth Alexa Accessibility\u201d, turn on Earth Alexa, then Go.")
             startActivity(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
