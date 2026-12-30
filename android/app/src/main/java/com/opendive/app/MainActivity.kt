@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var wakeWordCheck: CheckBox
     private lateinit var ttsCheck: CheckBox
     private lateinit var teluguVoiceCheck: CheckBox
+    private lateinit var hybridVoiceCheck: CheckBox
 
     private lateinit var orbHalo: View
     private lateinit var orbButton: TextView
@@ -296,14 +297,17 @@ class MainActivity : Activity() {
                 "⏰ Clock" to "open Clock",
                 "▶ YouTube" to "open YouTube",
                 "⚙ Settings" to "open Settings",
-                "🔦 Torch" to "turn on flashlight"
+                "🔦 Torch" to "turn on flashlight",
+                "🔋 Battery" to "battery entha"
             )
         ))
         root.addView(quickChipRow(
             listOf(
+                "🕐 Time" to "time enti",
+                "🔊 Vol+" to "volume penchu",
+                "🔉 Vol-" to "volume tagginchu",
                 "📸 Selfie" to "take a selfie",
                 "🏠 Home" to "go home",
-                "⬅ Back" to "go back",
                 "👋 Namaskaram" to "namaskaram"
             )
         ))
@@ -311,17 +315,24 @@ class MainActivity : Activity() {
         // ---- Compact Voice Controls Card ----
         val voiceCard = card()
         voiceCard.addView(TextView(this).apply {
-            text = "Voice & Wake Word"
+            text = "Voice & Wake Word (auto-saved)"
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(COL_CYAN)
             setPadding(0, 0, 0, dp(6))
         })
-        wakeWordCheck = styledCheck("Wake word \"Rockey\" (say \"Rockey …\" or \"రాకీ …\")", true)
-        ttsCheck = styledCheck("Speak replies aloud (TTS — \"Yes Rockey!\")", true)
-        teluguVoiceCheck = styledCheck("Telugu voice mode (te-IN)", false)
+        wakeWordCheck = styledCheck("Wake word \"Rockey\" (say \"Rockey …\" or \"రాకీ …\")", settings.wakeWordEnabled)
+        hybridVoiceCheck = styledCheck("Hybrid voice (Vosk wake → Google STT for Telugu/English)", settings.hybridVoice)
+        ttsCheck = styledCheck("Speak replies aloud (TTS — \"Yes Rockey!\")", settings.ttsEnabled)
+        teluguVoiceCheck = styledCheck("Telugu voice mode (te-IN)", settings.teluguVoice)
         keepListenCheck = styledCheck("Keep listening hands-free", settings.keepListening)
+        wakeWordCheck.setOnCheckedChangeListener { _, v -> settings.wakeWordEnabled = v }
+        hybridVoiceCheck.setOnCheckedChangeListener { _, v -> settings.hybridVoice = v }
+        ttsCheck.setOnCheckedChangeListener { _, v -> settings.ttsEnabled = v }
+        teluguVoiceCheck.setOnCheckedChangeListener { _, v -> settings.teluguVoice = v }
+        keepListenCheck.setOnCheckedChangeListener { _, v -> settings.keepListening = v }
         voiceCard.addView(wakeWordCheck)
+        voiceCard.addView(hybridVoiceCheck)
         voiceCard.addView(ttsCheck)
         voiceCard.addView(teluguVoiceCheck)
         voiceCard.addView(keepListenCheck)
@@ -613,6 +624,10 @@ class MainActivity : Activity() {
         settings.attachScreenshot = attachCheck.isChecked
         settings.startOnPartial = midCheck.isChecked
         settings.keepListening = keepListenCheck.isChecked
+        settings.wakeWordEnabled = wakeWordCheck.isChecked
+        settings.hybridVoice = hybridVoiceCheck.isChecked
+        settings.ttsEnabled = ttsCheck.isChecked
+        settings.teluguVoice = teluguVoiceCheck.isChecked
     }
 
     private fun appendLog(line: String) {
@@ -886,6 +901,15 @@ class MainActivity : Activity() {
         TeluguCommands.instantReply(rawGoal)?.let { reply ->
             orbCaption.text = reply
             appendLog("Earth Alexa: $reply")
+            AgentBus.showAnswer(reply)
+            speak(reply)
+            return
+        }
+        // Instant direct Android intents (Volume, Time, Date, Battery, YouTube, Maps, Alarm, Dialer)
+        DirectIntents.tryExecute(this, rawGoal)?.let { reply ->
+            orbCaption.text = reply
+            appendLog("✓ $reply")
+            AgentBus.showAnswer(reply)
             speak(reply)
             return
         }

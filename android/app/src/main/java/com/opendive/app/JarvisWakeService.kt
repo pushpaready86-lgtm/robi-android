@@ -8,10 +8,14 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.speech.RecognitionListener as AndroidRecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import org.json.JSONObject
 import org.vosk.Model
@@ -22,17 +26,20 @@ import org.vosk.android.StorageService
 import java.util.Locale
 
 /**
- * Always-on background Jarvis-style wake-word service powered by Vosk
- * (100% free, offline, zero beeps, Indian English model).
- *
- * Runs in the background while you use other apps (WhatsApp, YouTube,
- * Home screen, etc.). Say "Hey Rockey" or "Hey Rockey open Clock" to
- * activate Earth Alexa without opening the app.
+ * Hybrid Jarvis background wake-word service:
+ * 1. Vosk (offline, zero beeps) silently listens for "Hey Rockey".
+ * 2. On wake, speaks "Yes Rockey!" + shows mini popup pill.
+ * 3. When Hybrid Voice is ON, hands command capture to Android SpeechRecognizer
+ *    (te-IN / en-IN) for much higher Telugu + Tanglish accuracy — falling back
+ *    gracefully to Vosk if SpeechRecognizer is unavailable.
+ * 4. Runs DirectIntents (volume, time, date, battery, YouTube, Maps, alarm,
+ *    dialer) instantly before falling back to Accessibility screen actions.
  */
 class JarvisWakeService : Service(), VoskListener {
 
     private var model: Model? = null
     private var speechService: SpeechService? = null
+    private var androidRecognizer: SpeechRecognizer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -54,7 +61,7 @@ class JarvisWakeService : Service(), VoskListener {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EarthAlexa::JarvisWake").apply {
             setReferenceCounted(false)
-            acquire(6 * 60 * 60 * 1000L) // safety cap: 6h
+            acquire(6 * 60 * 60 * 1000L)
         }
 
         tts = TextToSpeech(this) { status ->
@@ -110,16 +117,21 @@ class JarvisWakeService : Service(), VoskListener {
         }
     }
 
-    private fun pauseBrieflyAndResume(delayMs: Long) {
+    private fun pauseVosk() {
         resumeRunnable?.let { mainHandler.removeCallbacks(it) }
         speechService?.setPause(true)
-        val r = Runnable { speechService?.setPause(false) }
+    }
+
+    private fun resumeVoskAfter(delayMs: Long) {
+        resumeRunnable?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable { if (isRunning && !awaitingCommand) speechService?.setPause(false) }
         resumeRunnable = r
         mainHandler.postDelayed(r, delayMs)
     }
 
     private fun speak(text: String) {
-        if (!ttsReady) return
+        val settings = Settings(this)
+        if (!ttsReady || !settings.ttsEnabled) return
         val clean = text.replace(Regex("[\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF]"), "").trim()
         if (clean.isEmpty()) return
         tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
@@ -134,8 +146,7 @@ class JarvisWakeService : Service(), VoskListener {
     }
 
     override fun onPartialResult(hypothesis: String) {
-        // Wait for onResult/onFinalResult so one-shot commands like
-        // "Hey Rockey open YouTube" are never cut off mid-sentence.
+        // Wait for final utterance so one-shot commands are never cut off mid-sentence.
     }
 
     override fun onResult(hypothesis: String) {
@@ -165,17 +176,84 @@ class JarvisWakeService : Service(), VoskListener {
         AgentBus.log("🎙 Wake word \"Hey Rockey\" heard!")
         AgentBus.showAnswer("Yes Rockey! Listening…")
         speak("Yes Rockey!")
-        pauseBrieflyAndResume(1000L)
+        pauseVosk()
+
+        val settings = Settings(this)
+        if (settings.hybridVoice && SpeechRecognizer.isRecognitionAvailable(this)) {
+            mainHandler.postDelayed({
+                if (isRunning && awaitingCommand) startAndroidSttCommandCapture(settings)
+            }, 650L)
+        } else {
+            mainHandler.postDelayed({
+                if (isRunning && awaitingCommand) speechService?.setPause(false)
+            }, 800L)
+        }
 
         commandTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         val r = Runnable {
             if (awaitingCommand) {
                 awaitingCommand = false
+                destroyAndroidRecognizer()
                 updateNotification("Listening for \"Hey Rockey\"")
+                speechService?.setPause(false)
             }
         }
         commandTimeoutRunnable = r
-        mainHandler.postDelayed(r, 8000L)
+        mainHandler.postDelayed(r, 9000L)
+    }
+
+    private fun startAndroidSttCommandCapture(settings: Settings) {
+        try {
+            destroyAndroidRecognizer()
+            val sr = SpeechRecognizer.createSpeechRecognizer(this)
+            androidRecognizer = sr
+            val lang = if (settings.teluguVoice) "te-IN" else "en-IN"
+            sr.setRecognitionListener(object : AndroidRecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    destroyAndroidRecognizer()
+                    if (awaitingCommand) {
+                        // Fall back cleanly to Vosk for the remaining command window.
+                        speechService?.setPause(false)
+                    }
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    destroyAndroidRecognizer()
+                    if (!spoken.isNullOrBlank() && awaitingCommand) {
+                        commandTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                        awaitingCommand = false
+                        updateNotification("Listening for \"Hey Rockey\"")
+                        val stripped = TeluguCommands.matchWakeWord(spoken)
+                        executeCommand(if (!stripped.isNullOrBlank()) stripped else spoken)
+                    } else {
+                        awaitingCommand = false
+                        updateNotification("Listening for \"Hey Rockey\"")
+                        resumeVoskAfter(400L)
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            sr.startListening(intent)
+        } catch (_: Exception) {
+            destroyAndroidRecognizer()
+            if (awaitingCommand) speechService?.setPause(false)
+        }
+    }
+
+    private fun destroyAndroidRecognizer() {
+        try { androidRecognizer?.destroy() } catch (_: Exception) {}
+        androidRecognizer = null
     }
 
     private fun handleUtterance(text: String) {
@@ -183,6 +261,7 @@ class JarvisWakeService : Service(), VoskListener {
         if (awaitingCommand) {
             commandTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
             awaitingCommand = false
+            destroyAndroidRecognizer()
             updateNotification("Listening for \"Hey Rockey\"")
             val stripped = TeluguCommands.matchWakeWord(text)
             val cmd = if (!stripped.isNullOrBlank()) stripped else text
@@ -205,29 +284,47 @@ class JarvisWakeService : Service(), VoskListener {
         AgentBus.log("Jarvis command: $cmd")
         updateNotification("Running: $cmd")
         AgentBus.showAnswer("Rockey: $cmd")
-        pauseBrieflyAndResume(1200L)
+        pauseVosk()
 
+        // 1. Instant offline conversational reply
         TeluguCommands.instantReply(cmd)?.let { reply ->
             AgentBus.log("Earth Alexa: $reply")
+            AgentBus.showAnswer(reply)
             speak(reply)
             updateNotification("Listening for \"Hey Rockey\"")
+            resumeVoskAfter(1400L)
             return
         }
 
+        // 2. Instant stop command
         if (RulePlanner.isStopCommand(cmd)) {
             AgentBus.pendingGoal = null
             AgentBus.clearQueuedGoals()
             AgentBus.cancelRequested = true
+            AgentBus.showAnswer("Stopped.")
             speak("Stopped.")
             updateNotification("Listening for \"Hey Rockey\"")
+            resumeVoskAfter(1000L)
             return
         }
 
+        // 3. Direct Android intents (Volume, Time, Date, Battery, YouTube, Maps, Alarm, Dialer)
+        DirectIntents.tryExecute(this, cmd)?.let { reply ->
+            AgentBus.log("✓ $reply")
+            AgentBus.showAnswer(reply)
+            speak(reply)
+            updateNotification("Listening for \"Hey Rockey\"")
+            resumeVoskAfter(1400L)
+            return
+        }
+
+        // 4. Accessibility UI agent fallback (and optional cloud/local AI model)
         val driver = DiveAccessibilityService.instance
         if (driver == null) {
             AgentBus.log("Enable Earth Alexa Control in Accessibility settings first.")
             speak("Please enable Earth Alexa Accessibility first.")
             updateNotification("Listening for \"Hey Rockey\"")
+            resumeVoskAfter(1500L)
             return
         }
 
@@ -263,6 +360,7 @@ class JarvisWakeService : Service(), VoskListener {
                     speak(result.answer.ifBlank { "Done Rockey!" })
                 }
                 updateNotification("Listening for \"Hey Rockey\"")
+                resumeVoskAfter(1200L)
             }
         }.start()
     }
@@ -317,6 +415,7 @@ class JarvisWakeService : Service(), VoskListener {
         isRunning = false
         commandTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
         resumeRunnable?.let { mainHandler.removeCallbacks(it) }
+        destroyAndroidRecognizer()
         speechService?.stop()
         speechService?.shutdown()
         speechService = null

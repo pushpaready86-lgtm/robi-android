@@ -8,7 +8,7 @@ package com.opendive.app
 object TeluguCommands {
 
     private val wakeWordRegex = Regex(
-        "^(?:hey\\s+|hi\\s+|ok\\s+|okay\\s+|a\\s+|the\\s+|హే\\s+|హాయ్\\s+|ఓకే\\s+)?(?:rockey|rocky|rokey|roki|rokie|rock\\s+key|rock\\s+e|raaki|raki|rookie|rock\\b|రాకీ|రాకి|రాకె|రాఖీ)[,\\s:.-]*",
+        "^(?:hey\\s+|hi\\s+|ok\\s+|okay\\s+|a\\s+|the\\s+|హే\\s+|హాయ్\\s+|ఓకే\\s+)?(?:rockey|rocky|rockie|rokey|roki|rokie|rock\\s+key|rock\\s+e|raaki|raki|rookie|rock\\b|రాకీ|రాకి|రాకె|రాఖీ)[,\\s:.-]*",
         RegexOption.IGNORE_CASE
     )
 

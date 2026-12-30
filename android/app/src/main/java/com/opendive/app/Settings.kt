@@ -92,6 +92,26 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("attach_screenshot", false)
         set(v) = prefs.edit().putBoolean("attach_screenshot", v).apply()
 
+    /** Require wake word ("Rockey" / "రాకీ") before executing voice commands. */
+    var wakeWordEnabled: Boolean
+        get() = prefs.getBoolean("wake_word_enabled", true)
+        set(v) = prefs.edit().putBoolean("wake_word_enabled", v).apply()
+
+    /** Speak replies aloud with offline Android TextToSpeech. */
+    var ttsEnabled: Boolean
+        get() = prefs.getBoolean("tts_enabled", true)
+        set(v) = prefs.edit().putBoolean("tts_enabled", v).apply()
+
+    /** Use Telugu (te-IN) locale for Android SpeechRecognizer. */
+    var teluguVoice: Boolean
+        get() = prefs.getBoolean("telugu_voice", false)
+        set(v) = prefs.edit().putBoolean("telugu_voice", v).apply()
+
+    /** Hybrid Jarvis mode: Vosk detects "Hey Rockey", Android STT captures the command. */
+    var hybridVoice: Boolean
+        get() = prefs.getBoolean("hybrid_voice", true)
+        set(v) = prefs.edit().putBoolean("hybrid_voice", v).apply()
+
     // ------------------------------------------------------------- providers
 
     fun providerById(id: String): ProviderPreset =
