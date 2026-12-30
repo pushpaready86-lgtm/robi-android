@@ -11,8 +11,8 @@ android {
         applicationId = "com.rockey.earthalexa"
         minSdk = 26
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.2.0"
+        versionCode = 14
+        versionName = "1.3.0"
     }
 
     buildTypes {
@@ -35,7 +35,8 @@ android {
 }
 
 dependencies {
-    // Intentionally zero runtime dependencies: HttpURLConnection, org.json
-    // and the Android framework are enough — smaller APK, free builds.
+    // Offline wake-word & speech recognition engine (100% free, no cloud/beeps).
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.47")
     testImplementation("junit:junit:4.13.2")
 }

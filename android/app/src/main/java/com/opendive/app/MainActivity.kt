@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private lateinit var accPill: TextView
     private lateinit var ovlPill: TextView
     private lateinit var micPill: TextView
+    private lateinit var jarvisBtn: TextView
     private lateinit var modeBadge: TextView
     private lateinit var logView: TextView
     private lateinit var goButton: TextView
@@ -205,6 +206,19 @@ class MainActivity : Activity() {
         statusRow.addView(ovlPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         statusRow.addView(micPill, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f))
         root.addView(statusRow)
+
+        // ---- Jarvis Always-On Background Mode Toggle ----
+        jarvisBtn = pill("⚡ Jarvis Background: OFF — Tap to Start", COL_CARD, COL_CYAN, COL_CYAN) {
+            toggleJarvis()
+        }.apply {
+            textSize = 13f
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        root.addView(jarvisBtn)
 
         // ---- Centerpiece Glowing Skydive Orb ----
         val orbWrap = FrameLayout(this).apply {
@@ -526,6 +540,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun toggleJarvis() {
+        if (JarvisWakeService.isRunning) {
+            stopService(Intent(this, JarvisWakeService::class.java))
+            appendLog("Stopping Jarvis background…")
+            voiceHandler.postDelayed({ refreshStatus() }, 300)
+            return
+        }
+        if (!ensureMicPermission()) {
+            appendLog("Allow Mic permission first, then tap Jarvis Background again.")
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+        }
+        try {
+            val svc = Intent(this, JarvisWakeService::class.java)
+            startForegroundService(svc)
+            appendLog("⚡ Starting Jarvis offline background engine…")
+            orbCaption.text = "Jarvis starting… say \"Hey Rockey\" in any app!"
+            voiceHandler.postDelayed({ refreshStatus() }, 400)
+        } catch (e: Exception) {
+            appendLog("Could not start Jarvis background: ${e.message}")
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         refreshStatus()
@@ -535,6 +576,7 @@ class MainActivity : Activity() {
         val acc = DiveAccessibilityService.isEnabled(this)
         val ovl = OverlayService.canDraw(this)
         val mic = hasMicPermission()
+        val jarvisOn = JarvisWakeService.isRunning
 
         accPill.text = if (acc) "✓ Control ON" else "⚠ Control OFF"
         accPill.setTextColor(if (acc) COL_GREEN else COL_WARN)
@@ -547,6 +589,14 @@ class MainActivity : Activity() {
         micPill.text = if (mic) "✓ Mic ON" else "⚠ Mic OFF"
         micPill.setTextColor(if (mic) COL_GREEN else COL_WARN)
         micPill.background = roundedBg(COL_CARD, 999, if (mic) COL_GREEN else COL_WARN, 1)
+
+        jarvisBtn.text = if (jarvisOn) {
+            "🟢 Jarvis ACTIVE — Say \"Hey Rockey\" in any app! (Tap to Stop)"
+        } else {
+            "⚡ Jarvis Background: OFF — Tap to Start"
+        }
+        jarvisBtn.setTextColor(if (jarvisOn) COL_GREEN else COL_CYAN)
+        jarvisBtn.background = roundedBg(COL_CARD, 999, if (jarvisOn) COL_GREEN else COL_CYAN, 1)
 
         modeBadge.text = if (settings.useModel) {
             "WAKE: \"ROCKEY\"  •  AI: ${settings.model.take(18)}"
@@ -928,6 +978,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_VOICE = 42
         private const val REQ_MIC = 43
+        private const val REQ_NOTIF = 44
 
         private val COL_BG = Color.parseColor("#090D16")
         private val COL_CARD = Color.parseColor("#131A2A")

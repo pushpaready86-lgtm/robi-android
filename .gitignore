@@ -24,3 +24,6 @@ Thumbs.db
 
 # Local-only launch drafts (never commit)
 launch-posts-local.md
+
+# Offline Vosk model (downloaded during build)
+android/app/src/main/assets/model-en-in/
