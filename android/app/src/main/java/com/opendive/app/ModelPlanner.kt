@@ -101,7 +101,7 @@ class ModelPlanner(
         }
 
         const val SYSTEM_PROMPT =
-            "You are the brain of OpenDive, an agent that operates an Android phone. " +
+            "You are the brain of RoBi, an agent that operates an Android phone. " +
             "You see a text snapshot: numbered nodes with label, type and centre coordinates. " +
             "Reply with ONE plan JSON object, no prose, no markdown:\n" +
             "{\"think\":\"<one short sentence: what you see and what you'll do>\"," +
@@ -123,7 +123,7 @@ class ModelPlanner(
             "Rules: 1-4 actions per plan, only ones whose effect you can predict from THIS screen " +
             "(e.g. tap a tab, then type into the box it opens). Prefer index taps over labels. " +
             "Never invent labels that are not visible. Never tap pay/buy/subscribe/transfer/send-money controls. " +
-            "Set expect to a label your actions should reveal — OpenDive verifies it and tells you if it misses. " +
+            "Set expect to a label your actions should reveal — RoBi verifies it and tells you if it misses. " +
             "If MEMORY warns of a failed expectation, choose a different approach instead of repeating it. " +
             "If the control is not visible, scroll or wait_for instead of guessing. " +
             "If the goal is already achieved on this screen, reply done.\n" +

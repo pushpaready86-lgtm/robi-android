@@ -142,11 +142,11 @@ class OverlayService : Service() {
             setPanelOpen(panel?.visibility != View.VISIBLE)
         }
 
-        // Command panel (v1.0): tap the pearl anywhere to tell OpenDive
+        // Command panel (v1.0): tap the pearl anywhere to tell RoBi
         // what to do without opening the app — Go (start/redirect),
         // Queue (follow-up), Pause/Resume, Stop.
         panelInput = EditText(this).apply {
-            hint = "Tell OpenDive what to do…"
+            hint = "Tell RoBi what to do…"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.argb(170, 255, 255, 255))
             textSize = 14f
@@ -301,7 +301,7 @@ class OverlayService : Service() {
         AgentBus.queueListener = { queueChip?.post { refreshQueueChip() } }
         AgentBus.answerListener = { text -> answerCard?.post { showAnswer(text) } }
         refreshQueueChip()
-        statusText?.text = "OpenDive ready"
+        statusText?.text = "RoBi ready"
     }
 
     private fun panelButton(label: String, bg: Int, click: () -> Unit): TextView =
@@ -351,7 +351,7 @@ class OverlayService : Service() {
         panelInput?.text?.clear()
         val listener = AgentBus.commandListener
         if (listener == null) {
-            AgentBus.log("Open the OpenDive app once so Pip can take commands here.")
+            AgentBus.log("Open the RoBi app once so Pip can take commands here.")
             return
         }
         listener.invoke(text, queue)

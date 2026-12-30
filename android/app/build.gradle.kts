@@ -8,7 +8,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.opendive.app"
+        applicationId = "com.rockey.robi"
         minSdk = 26
         targetSdk = 34
         versionCode = 10

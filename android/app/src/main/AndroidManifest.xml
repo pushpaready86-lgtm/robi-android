@@ -14,7 +14,7 @@
     </queries>
 
     <application
-        android:label="OpenDive"
+        android:label="RoBi"
         android:theme="@style/AppTheme"
         android:supportsRtl="true"
         android:allowBackup="false"
@@ -32,7 +32,7 @@
 
         <service
             android:name=".DiveAccessibilityService"
-            android:label="OpenDive Control"
+            android:label="RoBi Control"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:exported="true">
             <intent-filter>
@@ -45,7 +45,7 @@
 
         <service
             android:name=".DiveTileService"
-            android:label="OpenDive"
+            android:label="RoBi"
             android:icon="@drawable/ic_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
@@ -59,7 +59,7 @@
 
         <service
             android:name=".OverlayService"
-            android:label="OpenDive pearl"
+            android:label="RoBi pearl"
             android:exported="false" />
 
     </application>
