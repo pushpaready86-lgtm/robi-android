@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.telephony.SmsManager
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,6 +46,8 @@ object DirectIntents {
         data class Dial(val number: String) : Parsed()
         data class CallContact(val name: String) : Parsed()
         data class WhatsApp(val target: String, val message: String) : Parsed()
+        data class Sms(val target: String, val message: String) : Parsed()
+        data class Research(val query: String) : Parsed()
     }
 
     /** True when text contains Telugu script characters (U+0C00..U+0C7F). */
@@ -75,7 +78,7 @@ object DirectIntents {
         RegexOption.IGNORE_CASE
     )
     private val callNameTeluguRe = Regex(
-        "^([\\p{L}\\p{M}][\\p{L}\\p{M}\\s.]{1,30}?)\\s+(?:ki|కి)\\s+(?:call|కాల్)(?:\\s+(?:chey|cheyyi|cheyandi|చెయ్|చేయి))?$",
+        "^([\\p{L}\\p{M}][\\p{L}\\p{M}\\s.]{1,30}?)\\s+(?:ki|కి)\\s+(?:call|phone|కాల్)(?:\\s+(?:chey|cheyyi|cheyandi|చెయ్|చేయి))?$",
         RegexOption.IGNORE_CASE
     )
     private val waTanglishRe = Regex(
@@ -88,6 +91,22 @@ object DirectIntents {
     )
     private val waShortRe = Regex(
         "^whatsapp\\s+([\\p{L}\\p{M}\\d+]+)\\s+(.+)$",
+        RegexOption.IGNORE_CASE
+    )
+    private val smsTanglishRe = Regex(
+        "^([\\p{L}\\p{M}\\d+][\\p{L}\\p{M}\\d+\\s-]{1,30}?)\\s+(?:ki|కి)\\s+(.+?)\\s+(?:ani\\s+|అని\\s+)?(?:sms|message|msg|మెసేజ్)(?:\\s+(?:pampu|send|chey|పంపు))?$",
+        RegexOption.IGNORE_CASE
+    )
+    private val smsSendRe = Regex(
+        "^(?:send\\s+(?:sms|message|msg)\\s+|(?:sms|message|text)\\s+)(?:to\\s+)?([\\p{L}\\p{M}\\d+]+)\\s+(.+)$",
+        RegexOption.IGNORE_CASE
+    )
+    private val researchPrefixRe = Regex(
+        "^(?:research|search\\s+about|tell\\s+me\\s+about|who\\s+is|what\\s+is|explain|google)\\s+(.+)$",
+        RegexOption.IGNORE_CASE
+    )
+    private val researchTeluguRe = Regex(
+        "^(.+?)\\s+(?:gurinchi|గురించి)\\s+(?:cheppu|cheppandi|research\\s+chey|చెప్పు|చెప్పండి)$",
         RegexOption.IGNORE_CASE
     )
 
@@ -160,6 +179,28 @@ object DirectIntents {
             if (target.lowercase() !in setOf("open", "teruvu", "chey") && msg.isNotBlank()) {
                 return Parsed.WhatsApp(target, msg)
             }
+        }
+
+        // Automatic SMS sending
+        smsTanglishRe.matchEntire(g)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val msg = m.groupValues[2].trim()
+            if (msg.isNotBlank() && target.isNotBlank()) return Parsed.Sms(target, msg)
+        }
+        smsSendRe.matchEntire(g)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val msg = m.groupValues[2].trim()
+            if (msg.isNotBlank() && target.isNotBlank()) return Parsed.Sms(target, msg)
+        }
+
+        // Live Web Research (Wikipedia summary + Google Search fallback)
+        researchTeluguRe.matchEntire(g)?.let { m ->
+            val q = m.groupValues[1].trim()
+            if (q.isNotBlank()) return Parsed.Research(q)
+        }
+        researchPrefixRe.matchEntire(g)?.let { m ->
+            val q = m.groupValues[1].trim()
+            if (q.isNotBlank()) return Parsed.Research(q)
         }
 
         // YouTube direct search/play
@@ -350,6 +391,38 @@ object DirectIntents {
                         ?: return "Contact ${parsed.name} not found."
                     placeCall(context, match.second, match.first)
                 }
+                is Parsed.Sms -> {
+                    val isDigits = parsed.target.replace(Regex("[\\s+-]"), "").all { it.isDigit() }
+                    val numInfo = if (isDigits) {
+                        parsed.target to parsed.target.replace(Regex("[\\s-]"), "")
+                    } else {
+                        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                            return "Please allow Contacts permission in Setup to message ${parsed.target}."
+                        }
+                        lookupContactPhone(context, parsed.target)
+                            ?: return "Contact ${parsed.target} not found."
+                    }
+                    if (context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                        @Suppress("DEPRECATION")
+                        val sm = SmsManager.getDefault()
+                        sm.sendTextMessage(numInfo.second, null, parsed.message, null, null)
+                        "Message sent to ${numInfo.first}."
+                    } else {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${numInfo.second}")).apply {
+                            putExtra("sms_body", parsed.message)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                        "Opened SMS for ${numInfo.first}. Enable Send SMS in Setup to send automatically."
+                    }
+                }
+                is Parsed.Research -> {
+                    ResearchHelper.researchAsync(context, parsed.query) { answer ->
+                        AgentBus.log("🔎 $answer")
+                        AgentBus.showAnswer(answer)
+                    }
+                    "Researching ${parsed.query}…"
+                }
                 is Parsed.WhatsApp -> {
                     val isDigits = parsed.target.replace(Regex("[\\s+-]"), "").all { it.isDigit() }
                     val numInfo = if (isDigits) {
@@ -367,7 +440,29 @@ object DirectIntents {
                         Intent(Intent.ACTION_VIEW, Uri.parse(url))
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
-                    "Opening WhatsApp for ${numInfo.first}"
+                    // If Accessibility is active, automatically try tapping WhatsApp's Send button!
+                    val driver = DiveAccessibilityService.instance
+                    if (driver != null) {
+                        Thread {
+                            try {
+                                Thread.sleep(2200L)
+                                val snap = driver.snapshot()
+                                val sendNode = snap.nodes.firstOrNull { n ->
+                                    val l = n.label().lowercase()
+                                    val d = n.desc.lowercase()
+                                    (l == "send" || d == "send" || d.contains("send")) && n.clickable
+                                }
+                                if (sendNode != null) {
+                                    driver.perform(Action(Action.Kind.TAP_XY, x = sendNode.x, y = sendNode.y))
+                                    AgentBus.log("✓ WhatsApp message sent to ${numInfo.first}!")
+                                    AgentBus.showAnswer("WhatsApp sent to ${numInfo.first}!")
+                                }
+                            } catch (_: Exception) {}
+                        }.start()
+                        "Sending WhatsApp to ${numInfo.first}…"
+                    } else {
+                        "Opening WhatsApp for ${numInfo.first}"
+                    }
                 }
             }
         } catch (e: Exception) {

@@ -130,7 +130,7 @@ object TeluguCommands {
         RegexOption.IGNORE_CASE
     )
     private val trailingFillerRe = Regex(
-        "\\s+(?:please|now|ok|okay|right\\s+now|app|bro|mama|ప్లీజ్|ఇప్పుడే)$",
+        "\\s+(?:please|now|ok|okay|right\\s+now|app|ప్లీజ్|ఇప్పుడే)$",
         RegexOption.IGNORE_CASE
     )
 

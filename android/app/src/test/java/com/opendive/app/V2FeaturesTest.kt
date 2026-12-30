@@ -71,4 +71,23 @@ class V2FeaturesTest {
             TeluguCommands.normalize("please YouTube open chey.")
         )
     }
+
+    @Test fun smsAndResearchCommandsParse() {
+        val s1 = DirectIntents.parse("Amma ki reached home ani sms pampu") as? DirectIntents.Parsed.Sms
+        assertEquals("Amma", s1?.target)
+        assertEquals("reached home", s1?.message)
+
+        val s2 = DirectIntents.parse("send sms to 9876543210 hello bro") as? DirectIntents.Parsed.Sms
+        assertEquals("9876543210", s2?.target)
+        assertEquals("hello bro", s2?.message)
+
+        val r1 = DirectIntents.parse("research artificial intelligence") as? DirectIntents.Parsed.Research
+        assertEquals("artificial intelligence", r1?.query)
+
+        val r2 = DirectIntents.parse("who is Abdul Kalam?") as? DirectIntents.Parsed.Research
+        assertEquals("Abdul Kalam", r2?.query)
+
+        val r3 = DirectIntents.parse("హైదరాబాద్ గురించి చెప్పు") as? DirectIntents.Parsed.Research
+        assertEquals("హైదరాబాద్", r3?.query)
+    }
 }

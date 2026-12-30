@@ -122,6 +122,11 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("jarvis_was_active", false)
         set(v) = prefs.edit().putBoolean("jarvis_was_active", v).apply()
 
+    /** Show tiny auto-hiding Skydive-style pointer arrow when tapping on screen. */
+    var showPointer: Boolean
+        get() = prefs.getBoolean("show_pointer", true)
+        set(v) = prefs.edit().putBoolean("show_pointer", v).apply()
+
     // ------------------------------------------------------------- providers
 
     fun providerById(id: String): ProviderPreset =

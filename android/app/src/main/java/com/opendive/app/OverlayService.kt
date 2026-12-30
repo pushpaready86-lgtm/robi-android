@@ -1,5 +1,8 @@
 package com.opendive.app
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -13,14 +16,16 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.hypot
 import kotlin.math.pow
 
 /**
- * Pure cursor-motion math kept for existing JVM unit tests.
- * No screen cursor is ever drawn on screen (clean mini popup only).
+ * Pure cursor-motion math (ease-in-out cubic glide with distance-scaled duration).
  */
 object CursorMotion {
     fun easeInOutCubic(t: Float): Float {
@@ -41,10 +46,11 @@ object CursorMotion {
 }
 
 /**
- * Minimal Siri / Dynamic-Island style floating pill popup for Earth Alexa.
- * - ZERO screen cursor / pointer dot.
- * - Pops up at top-center only when activated ("Hey Rockey"), running a task,
- *   or showing a reply — then auto-hides cleanly after a few seconds.
+ * Minimal Siri / Dynamic-Island style floating pill popup + tiny, sleek,
+ * auto-hiding Skydive-style arrow pointer cursor (cyan vector arrow).
+ *
+ * The pointer ONLY appears while Earth Alexa glides to tap a target, then
+ * auto-hides cleanly after ~1.3s so the screen stays completely clean.
  */
 class OverlayService : Service() {
 
@@ -53,6 +59,12 @@ class OverlayService : Service() {
     private var dotView: View? = null
     private var messageText: TextView? = null
     private var stopBtn: TextView? = null
+
+    private var cursorRoot: FrameLayout? = null
+    private var cursorArrow: ImageView? = null
+    private var cursorAnimator: ValueAnimator? = null
+    private var cursorHideRunnable: Runnable? = null
+
     private val overlayHandler = Handler(Looper.getMainLooper())
     private var hideRunnable: Runnable? = null
 
@@ -78,8 +90,8 @@ class OverlayService : Service() {
             setTextColor(Color.parseColor("#F1F5F9"))
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            maxLines = 2
-            maxWidth = dp(240)
+            maxLines = 3
+            maxWidth = dp(250)
             text = "Earth Alexa ready"
         }
 
@@ -141,9 +153,65 @@ class OverlayService : Service() {
             return
         }
 
-        // Explicitly guarantee NO cursor dot exists anywhere on screen.
-        AgentBus.cursorListener = null
-        AgentBus.cursorArrivedListener = null
+        // Tiny, sleek Skydive-style arrow pointer (hidden when idle!)
+        val arrowSize = dp(24)
+        cursorArrow = ImageView(this).apply {
+            setImageResource(R.drawable.ic_skydive_pointer)
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(arrowSize, arrowSize)
+        }
+        cursorRoot = FrameLayout(this).apply { addView(cursorArrow) }
+        val cursorParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        try { wm?.addView(cursorRoot, cursorParams) } catch (_: Exception) {}
+
+        AgentBus.cursorListener = { xPx, yPx ->
+            if (!Settings(this).showPointer) {
+                AgentBus.notifyCursorArrived()
+            } else {
+                cursorArrow?.post {
+                    val arrow = cursorArrow ?: return@post
+                    val tx = (xPx - dp(3)).toFloat()
+                    val ty = (yPx - dp(3)).toFloat()
+                    if (arrow.visibility != View.VISIBLE) {
+                        arrow.translationX = tx
+                        arrow.translationY = ty
+                        arrow.alpha = 1f
+                        arrow.visibility = View.VISIBLE
+                    }
+                    val sx = arrow.translationX
+                    val sy = arrow.translationY
+                    cursorAnimator?.cancel()
+                    val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+                        duration = CursorMotion.durationMs(sx, sy, tx, ty)
+                        interpolator = LinearInterpolator()
+                        addUpdateListener { va ->
+                            val (x, y) = CursorMotion.easedPoint(sx, sy, tx, ty, va.animatedValue as Float)
+                            arrow.translationX = x
+                            arrow.translationY = y
+                        }
+                        addListener(object : AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: Animator) {
+                                arrow.animate().scaleX(1.22f).scaleY(1.22f).setDuration(65)
+                                    .withEndAction { arrow.animate().scaleX(1f).scaleY(1f).setDuration(100).start() }
+                                    .start()
+                                AgentBus.notifyCursorArrived()
+                                scheduleCursorHide()
+                            }
+                        })
+                    }
+                    cursorAnimator = anim
+                    anim.start()
+                }
+            }
+        }
 
         AgentBus.statusListener = { text ->
             pillRoot?.post {
@@ -153,12 +221,21 @@ class OverlayService : Service() {
         }
         AgentBus.answerListener = { text ->
             pillRoot?.post {
-                showPopup(text.take(120), isSuccess = true, showStop = false, autoHideMs = 4500L)
+                showPopup(text.take(160), isSuccess = true, showStop = false, autoHideMs = 5500L)
             }
         }
 
-        // Brief confirmation popup when first enabled.
         showPopup("Earth Alexa ready", isSuccess = true, showStop = false, autoHideMs = 2500L)
+    }
+
+    private fun scheduleCursorHide() {
+        cursorHideRunnable?.let { overlayHandler.removeCallbacks(it) }
+        val r = Runnable {
+            cursorArrow?.animate()?.alpha(0f)?.setDuration(220)
+                ?.withEndAction { cursorArrow?.visibility = View.GONE }?.start()
+        }
+        cursorHideRunnable = r
+        overlayHandler.postDelayed(r, 1300L)
     }
 
     private fun showPopup(
@@ -197,7 +274,10 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         hideRunnable?.let { overlayHandler.removeCallbacks(it) }
+        cursorHideRunnable?.let { overlayHandler.removeCallbacks(it) }
+        cursorAnimator?.cancel()
         try { wm?.removeView(pillRoot) } catch (_: Exception) {}
+        try { wm?.removeView(cursorRoot) } catch (_: Exception) {}
         AgentBus.statusListener = null
         AgentBus.answerListener = null
         AgentBus.cursorListener = null

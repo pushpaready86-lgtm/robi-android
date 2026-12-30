@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var teluguVoiceCheck: CheckBox
     private lateinit var hybridVoiceCheck: CheckBox
     private lateinit var autoStartCheck: CheckBox
+    private lateinit var showPointerCheck: CheckBox
 
     private lateinit var homeTab: ScrollView
     private lateinit var cmdsTab: ScrollView
@@ -73,6 +74,7 @@ class MainActivity : Activity() {
     private lateinit var micCardBtn: TextView
     private lateinit var contactsCardBtn: TextView
     private lateinit var callCardBtn: TextView
+    private lateinit var smsCardBtn: TextView
     private lateinit var logView: TextView
     private lateinit var goButton: TextView
     private lateinit var stopButton: TextView
@@ -399,7 +401,10 @@ class MainActivity : Activity() {
             "Call Amma" to "Amma ki call chey",
             "Call Ravi" to "call Ravi",
             "WhatsApp Ravi: Hi" to "Ravi ki hi ani whatsapp pampu",
-            "WhatsApp Number" to "send hello to 9876543210 on whatsapp"
+            "WhatsApp Number" to "send hello to 9876543210 on whatsapp",
+            "Auto SMS Amma" to "Amma ki reached home ani sms pampu",
+            "🔎 Research Abdul Kalam" to "who is Abdul Kalam",
+            "🔎 Research AI" to "research artificial intelligence"
         )))
         root.addView(commandSection("⚡ Instant Phone Controls (No API Key)", listOf(
             "🔦 Torch ON (50ms hardware)" to "torch on",
@@ -480,11 +485,13 @@ class MainActivity : Activity() {
         micCardBtn = permRow("Microphone (Wake Word + Voice)") { ensureMicPermission() }
         contactsCardBtn = permRow("Contacts (Call & WhatsApp Names)") { ensureContactsPermission() }
         callCardBtn = permRow("Direct Phone Call (Dial Immediately)") { ensureCallPermission() }
+        smsCardBtn = permRow("Send SMS (Automatic Voice Messages)") { ensureSmsPermission() }
         permCard.addView(accCardBtn)
         permCard.addView(ovlCardBtn)
         permCard.addView(micCardBtn)
         permCard.addView(contactsCardBtn)
         permCard.addView(callCardBtn)
+        permCard.addView(smsCardBtn)
         permCard.addView(TextView(this).apply {
             text = "Tip: Phone Settings → Apps → Earth Alexa → Battery → Unrestricted"
             textSize = 11f
@@ -502,18 +509,21 @@ class MainActivity : Activity() {
         teluguVoiceCheck = styledCheck("Telugu voice input (te-IN)", settings.teluguVoice)
         keepListenCheck = styledCheck("Keep listening hands-free", settings.keepListening)
         autoStartCheck = styledCheck("Auto-start Jarvis after phone reboot", settings.autoStartOnBoot)
+        showPointerCheck = styledCheck("Show Skydive arrow pointer cursor (auto-hides)", settings.showPointer)
         wakeWordCheck.setOnCheckedChangeListener { _, v -> settings.wakeWordEnabled = v }
         hybridVoiceCheck.setOnCheckedChangeListener { _, v -> settings.hybridVoice = v }
         ttsCheck.setOnCheckedChangeListener { _, v -> settings.ttsEnabled = v }
         teluguVoiceCheck.setOnCheckedChangeListener { _, v -> settings.teluguVoice = v }
         keepListenCheck.setOnCheckedChangeListener { _, v -> settings.keepListening = v }
         autoStartCheck.setOnCheckedChangeListener { _, v -> settings.autoStartOnBoot = v }
+        showPointerCheck.setOnCheckedChangeListener { _, v -> settings.showPointer = v }
         voiceCard.addView(wakeWordCheck)
         voiceCard.addView(hybridVoiceCheck)
         voiceCard.addView(ttsCheck)
         voiceCard.addView(teluguVoiceCheck)
         voiceCard.addView(keepListenCheck)
         voiceCard.addView(autoStartCheck)
+        voiceCard.addView(showPointerCheck)
         root.addView(voiceCard)
 
         // AI Brain Card
@@ -651,6 +661,7 @@ class MainActivity : Activity() {
     private fun hasMicPermission() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     private fun hasContactsPermission() = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     private fun hasCallPermission() = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+    private fun hasSmsPermission() = checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
     private fun ensureMicPermission(): Boolean {
         if (hasMicPermission()) return true
@@ -667,6 +678,12 @@ class MainActivity : Activity() {
     private fun ensureCallPermission(): Boolean {
         if (hasCallPermission()) return true
         requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), REQ_CALL)
+        return false
+    }
+
+    private fun ensureSmsPermission(): Boolean {
+        if (hasSmsPermission()) return true
+        requestPermissions(arrayOf(Manifest.permission.SEND_SMS), REQ_SMS)
         return false
     }
 
@@ -691,6 +708,8 @@ class MainActivity : Activity() {
             appendLog("✓ Contacts granted!")
         } else if (requestCode == REQ_CALL && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             appendLog("✓ Direct Phone Call granted! Calls will dial immediately.")
+        } else if (requestCode == REQ_SMS && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            appendLog("✓ Send SMS granted! Voice messages will send automatically.")
         }
     }
 
@@ -749,12 +768,13 @@ class MainActivity : Activity() {
         val mic = hasMicPermission()
         val contacts = hasContactsPermission()
         val callOk = hasCallPermission()
+        val smsOk = hasSmsPermission()
 
         accCardBtn.text = if (acc) "✓ Accessibility Control: ON" else "⚠ Accessibility Control: TAP TO ENABLE"
         accCardBtn.setTextColor(if (acc) COL_GREEN else COL_WARN)
         accCardBtn.background = roundedBg(COL_BG, 12, if (acc) COL_GREEN else COL_WARN, 1)
 
-        ovlCardBtn.text = if (ovl) "✓ Mini Popup Overlay: ON (No Cursor)" else "○ Mini Popup Overlay: TAP TO ENABLE"
+        ovlCardBtn.text = if (ovl) "✓ Popup + Skydive Pointer: ON" else "○ Popup + Skydive Pointer: TAP TO ENABLE"
         ovlCardBtn.setTextColor(if (ovl) COL_GREEN else COL_MUTED)
         ovlCardBtn.background = roundedBg(COL_BG, 12, if (ovl) COL_GREEN else COL_BORDER, 1)
 
@@ -770,8 +790,12 @@ class MainActivity : Activity() {
         callCardBtn.setTextColor(if (callOk) COL_GREEN else COL_WARN)
         callCardBtn.background = roundedBg(COL_BG, 12, if (callOk) COL_GREEN else COL_WARN, 1)
 
+        smsCardBtn.text = if (smsOk) "✓ Auto Send SMS: ON" else "○ Auto Send SMS: TAP TO ENABLE"
+        smsCardBtn.setTextColor(if (smsOk) COL_GREEN else COL_MUTED)
+        smsCardBtn.background = roundedBg(COL_BG, 12, if (smsOk) COL_GREEN else COL_BORDER, 1)
+
         updateJarvisButton()
-        modeBadge.text = if (settings.useModel) "v2.2  •  AI: ${settings.model.take(16)}" else "v2.2  •  FAST WAKE: \"HEY ROCKEY\""
+        modeBadge.text = if (settings.useModel) "v2.3  •  AI: ${settings.model.take(16)}" else "v2.3  •  FAST WAKE: \"HEY ROCKEY\""
     }
 
     private fun saveSettings() {
@@ -787,6 +811,7 @@ class MainActivity : Activity() {
         settings.ttsEnabled = ttsCheck.isChecked
         settings.teluguVoice = teluguVoiceCheck.isChecked
         settings.autoStartOnBoot = autoStartCheck.isChecked
+        settings.showPointer = showPointerCheck.isChecked
     }
 
     private fun appendLog(line: String) {
@@ -1098,6 +1123,7 @@ class MainActivity : Activity() {
         private const val REQ_NOTIF = 44
         private const val REQ_CONTACTS = 45
         private const val REQ_CALL = 46
+        private const val REQ_SMS = 47
 
         private val COL_BG = Color.parseColor("#080C15")
         private val COL_CARD = Color.parseColor("#121A2B")
