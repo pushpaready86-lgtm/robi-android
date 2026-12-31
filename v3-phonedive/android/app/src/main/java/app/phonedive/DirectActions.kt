@@ -26,6 +26,9 @@ object DirectActions {
         val text = raw.trim()
         if (text.length < 3) return null
 
+        // 0. 0ms Device Controls (Torch, Volume, Alarm, Timer, Battery, Time, Date)
+        tryDeviceControl(ctx, text)?.let { return it }
+
         // 1. WhatsApp direct message
         waEnRx.matchEntire(text)?.let { m ->
             val target = m.groupValues[1].trim()
@@ -66,6 +69,88 @@ object DirectActions {
 
         return null
     }
+
+    private fun tryDeviceControl(ctx: Context, text: String): String? {
+        val low = text.lowercase()
+
+        // Torch / Flashlight ON & OFF
+        if (low.contains("torch on") || low.contains("flash on") || low.contains("flashlight on") ||
+            low.contains("torch veyi") || low.contains("light veyi") || low.contains("టార్చ్ ఆన్") || low.contains("ఫ్లాష్ ఆన్")) {
+            return setTorch(ctx, true)
+        }
+        if (low.contains("torch off") || low.contains("flash off") || low.contains("flashlight off") ||
+            low.contains("torch aapu") || low.contains("light aapu") || low.contains("టార్చ్ ఆఫ్") || low.contains("ఫ్లాష్ ఆఫ్")) {
+            return setTorch(ctx, false)
+        }
+
+        // Volume controls
+        when {
+            low in setOf("volume up", "sound penchu", "volume penchu", "sound up", "సౌండ్ పెంచు", "వాల్యూమ్ పెంచు") ->
+                return Teleport.adjustVolume(ctx, "up").note
+            low in setOf("volume down", "sound tagginchu", "volume tagginchu", "sound down", "సౌండ్ తగ్గించు", "వాల్యూమ్ తగ్గించు") ->
+                return Teleport.adjustVolume(ctx, "down").note
+            low in setOf("mute", "mute chey", "sound mute", "silent", "మ్యూట్", "సైలెంట్") ->
+                return Teleport.adjustVolume(ctx, "mute").note
+            low in setOf("unmute", "unmute chey", "sound on", "అన్‌మ్యూట్") ->
+                return Teleport.adjustVolume(ctx, "unmute").note
+        }
+
+        // Alarm (e.g. "6:30 ki alarm pettu", "set alarm 7:15")
+        if (low.contains("alarm") || low.contains("అలారం")) {
+            Regex("""(\d{1,2})(?::(\d{2}))?""").find(low)?.let { m ->
+                var h = m.groupValues[1].toIntOrNull() ?: return@let
+                val min = m.groupValues[2].toIntOrNull() ?: 0
+                if (low.contains("pm") && h in 1..11) h += 12
+                if (low.contains("am") && h == 12) h = 0
+                if (h in 0..23 && min in 0..59) return Teleport.setAlarm(ctx, h, min, "Earth Alexa").note
+            }
+        }
+
+        // Timer (e.g. "5 min timer", "timer 2 minutes", "30 sec timer")
+        if (low.contains("timer") || low.contains("టైమర్")) {
+            Regex("""(\d+)\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours|నిమిష|సెకన్)?""").find(low)?.let { m ->
+                val v = m.groupValues[1].toIntOrNull() ?: return@let
+                val u = m.groupValues[2]
+                val secs = when {
+                    u.startsWith("hr") || u.startsWith("hour") -> v * 3600
+                    u.startsWith("sec") || u.startsWith("సెకన్") -> v
+                    else -> v * 60
+                }
+                return Teleport.setTimer(ctx, secs, "Earth Alexa").note
+            }
+        }
+
+        // Battery / Time / Date quick Telugu & Tanglish answers
+        if (low.contains("battery") || low.contains("బ్యాటరీ")) {
+            if (low.contains("entha") || low.contains("how") || low.contains("percent") || low.contains("ఎంత") || low == "battery") {
+                val bm = ctx.getSystemService(android.os.BatteryManager::class.java)
+                val pct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                if (pct in 0..100) return "Battery $pct% undhi"
+            }
+        }
+        if ((low.contains("time") || low.contains("టైమ్") || low.contains("సమయం")) &&
+            (low.contains("entha") || low.contains("what") || low.contains("enti") || low.contains("ఎంత") || low == "time")) {
+            val t = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+            return "Time ippudu $t"
+        }
+        if ((low.contains("date") || low.contains("తేదీ")) &&
+            (low.contains("enti") || low.contains("what") || low.contains("today") || low.contains("ఏంటి") || low == "date")) {
+            val d = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", java.util.Locale.US))
+            return "Today $d"
+        }
+
+        return null
+    }
+
+    private fun setTorch(ctx: Context, on: Boolean): String = runCatching {
+        val cm = ctx.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            ?: return "Camera service unavailable"
+        val camId = cm.cameraIdList.firstOrNull { id ->
+            cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } ?: return "No flashlight found"
+        cm.setTorchMode(camId, on)
+        if (on) "Torch ON chesanu" else "Torch OFF chesanu"
+    }.getOrElse { "Torch error: ${it.message}" }
 
     private fun placeCall(ctx: Context, target: String): String? {
         val (name, number) = resolveContact(ctx, target) ?: return null

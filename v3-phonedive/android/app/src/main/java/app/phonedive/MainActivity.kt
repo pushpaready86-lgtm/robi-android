@@ -2222,6 +2222,32 @@ class MainActivity : Activity() {
                 val url = cleanInput("Base URL (e.g. https://api.groq.com/openai/v1)", prefs.customApiBaseUrl)
                 val model = cleanInput("Model ID (e.g. llama-3.3-70b-versatile)", prefs.customApiModel)
                 val key = cleanInput(if (prefs.customApiKey != null) getString(R.string.hint_key_saved_update) else "Custom API Key", "", secret = true)
+                val presetsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val presets = listOf(
+                    Triple("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+                    Triple("OpenRouter", "https://openrouter.ai/api/v1", "google/gemini-2.0-flash-001"),
+                    Triple("Together", "https://api.together.xyz/v1", "meta-llama/Llama-3.3-70B-Instruct-Turbo"),
+                    Triple("Cerebras", "https://api.cerebras.ai/v1", "llama-3.3-70b"),
+                )
+                for ((label, pUrl, pModel) in presets) {
+                    val chip = TextView(this).apply {
+                        text = label
+                        textSize = 11.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(accentBlueDeep)
+                        setPadding(dp(9f), dp(6f), dp(9f), dp(6f))
+                        background = rounded(bgField, 10f, strokeSubtle)
+                        setOnClickListener {
+                            url.setText(pUrl)
+                            model.setText(pModel)
+                            prefs.customApiBaseUrl = pUrl
+                            prefs.customApiModel = pModel
+                            Toast.makeText(this@MainActivity, "$label preset applied", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    presetsRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6f) })
+                }
+                providerConfig.addView(presetsRow, lp(bottom = 8))
                 providerConfig.addView(url, lp(bottom = 6))
                 providerConfig.addView(model, lp(bottom = 6))
                 providerConfig.addView(keySaveRow(key, getString(R.string.btn_save)) {
@@ -2234,7 +2260,40 @@ class MainActivity : Activity() {
                     }
                     Toast.makeText(this, getString(R.string.toast_saved), Toast.LENGTH_SHORT).show()
                 })
-                providerConfig.addView(mutedText("Works with any OpenAI-compatible API directly on your phone (Groq, Together, Cerebras, Ollama, OpenAI proxy)."), lp(top = 6))
+                val testBtn = TextView(this).apply {
+                    text = "Test API Key"
+                    textSize = 12.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
+                    background = rounded(accentBlue, 12f)
+                    setOnClickListener {
+                        val k = key.text.toString().trim().ifEmpty { prefs.customApiKey.orEmpty() }
+                        val base = url.text.toString().trim().ifEmpty { prefs.customApiBaseUrl }.trimEnd('/')
+                        if (k.isBlank()) {
+                            Toast.makeText(this@MainActivity, "Paste API key first", Toast.LENGTH_SHORT).show()
+                            return@setOnClickListener
+                        }
+                        Toast.makeText(this@MainActivity, "Testing API key…", Toast.LENGTH_SHORT).show()
+                        Thread {
+                            val resMsg = runCatching {
+                                val req = okhttp3.Request.Builder()
+                                    .url("$base/models")
+                                    .header("Authorization", "Bearer $k")
+                                    .get()
+                                    .build()
+                                Http.cloud.newCall(req).execute().use { r ->
+                                    if (r.isSuccessful) "✅ API Key Working! (HTTP ${r.code})"
+                                    else "❌ Error HTTP ${r.code} — check key or URL"
+                                }
+                            }.getOrElse { "❌ Failed: ${it.message}" }
+                            runOnUiThread { Toast.makeText(this@MainActivity, resMsg, Toast.LENGTH_LONG).show() }
+                        }.start()
+                    }
+                }
+                providerConfig.addView(testBtn, lp(top = 8))
+                providerConfig.addView(mutedText("Tap a preset above (Groq/OpenRouter/Together/Cerebras) or paste any OpenAI-compatible key."), lp(top = 6))
             }
         }
         // Global Automatic Backup Failover selector (for all turn-based providers)

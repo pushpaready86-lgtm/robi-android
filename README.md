@@ -3,7 +3,13 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.5.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.5.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.6.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.6.0.apk)
+
+## What's New in v3.6 (Test Key, VoicePrint Gate, Device Controls & Presets)
+- **Test API Key Button:** 1-tap **`Test API Key`** button in **Settings → Model → Custom API** pings `$baseUrl/models` and reports HTTP status immediately.
+- **1-Tap Custom API Presets:** Quick chips for **Groq**, **OpenRouter**, **Together**, and **Cerebras** auto-fill Base URL & Model ID.
+- **Real `"Only My Voice"` Speaker Gate (`WakeWord.kt`):** Wired 1.5s rolling 16 kHz PCM buffer + `VoicePrint` cosine similarity verification into the ONNX wake loop.
+- **More 0ms Telugu/English Device Commands (`DirectActions.kt`):** Torch ON/OFF, Volume UP/DOWN/Mute/Unmute, Alarm (`"6:30 ki alarm pettu"`), Timer (`"5 min timer"`), Battery, Time, and Date.
 
 ## What's New in v3.5 (Faster Multi-Step Turns & Custom API Key)
 - **~2x Faster Visual Multi-Step Turns:** Lowered screenshot capture from `960px Q78` → `720px Q65` (~55% smaller upload) and `waitForHands` from `1100 ms` → `500 ms` for faster Instagram/YouTube/Maps tasks.

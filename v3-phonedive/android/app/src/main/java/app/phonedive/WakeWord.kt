@@ -351,6 +351,9 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
 
         val pcm = ShortArray(step)
         val rawWindow = FloatArray(step + overlap)
+        val vpRing = ShortArray(24000) // Rolling 1.5s @ 16 kHz for VoicePrint speaker gate
+        var vpPos = 0
+        var vpFilled = 0
         // Pre-seed mel buffer with 1.0f exactly like dscripka/openWakeWord!
         val melBuf = ArrayDeque<FloatArray>(96).apply { repeat(76) { addLast(FloatArray(32) { 1.0f }) } }
         val featBuf = ArrayDeque<FloatArray>(kwFrames + 8)
@@ -376,9 +379,13 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
                 System.arraycopy(rawWindow, step, rawWindow, 0, overlap)
                 var sumSq = 0.0
                 for (i in 0 until step) {
-                    val v = pcm[i].toFloat()
+                    val s = pcm[i]
+                    val v = s.toFloat()
                     rawWindow[overlap + i] = v
                     sumSq += v * v
+                    vpRing[vpPos] = s
+                    vpPos = (vpPos + 1) % vpRing.size
+                    if (vpFilled < vpRing.size) vpFilled++
                 }
                 val rms = sqrt(sumSq / step)
                 if (rms > logPeakRms) logPeakRms = rms
@@ -407,6 +414,21 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
                 }
 
                 if (score >= THRESHOLD && now - lastTriggerAt > COOLDOWN_MS) {
+                    if (prefs.voicePrintEnabled) {
+                        val enrolled = VoicePrint.decode(prefs.voicePrintVec)
+                        if (enrolled != null && vpFilled >= 3200) {
+                            val linear = ShortArray(vpFilled)
+                            val start = if (vpFilled < vpRing.size) 0 else vpPos
+                            for (i in 0 until vpFilled) linear[i] = vpRing[(start + i) % vpRing.size]
+                            val cand = VoicePrint.extractEmbedding(linear, linear.size)
+                            val sim = if (cand != null) VoicePrint.cosineSimilarity(enrolled, cand) else 0.0
+                            if (sim < VoicePrint.DEFAULT_THRESHOLD) {
+                                L.i(TAG, "WakeWord ignored by VoicePrint lock (sim=${"%.2f".format(sim)})")
+                                lastTriggerAt = now
+                                continue
+                            }
+                        }
+                    }
                     lastTriggerAt = now
                     L.i(TAG, "WakeWord TRIGGERED! ('Hey Jarvis' score=${"%.3f".format(score)}, rms=${rms.toInt()})")
                     triggered = true
