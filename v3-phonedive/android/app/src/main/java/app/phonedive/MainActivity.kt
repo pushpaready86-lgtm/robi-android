@@ -926,11 +926,19 @@ class MainActivity : Activity() {
             setTextColor(accentBlueDeep)
         }, lp(bottom = 6))
         creatorCard.addView(setupDetail(getString(R.string.about_bio)))
+        creatorCard.addView(TextView(this).apply {
+            text = "${getString(R.string.about_contributor_label)} Rockey (@pushpaready86-lgtm)"
+            textSize = 13.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(textPrimary)
+        }, lp(top = 10))
         page.addView(creatorCard, lp(bottom = 16))
 
         page.addView(sectionLabel(getString(R.string.about_links_title)), lp(bottom = 8))
         val linksCard = card()
         val links = listOf(
+            Triple(getString(R.string.about_rockey_github), "github.com/pushpaready86-lgtm/robi-android", "https://github.com/pushpaready86-lgtm/robi-android"),
+            Triple(getString(R.string.about_rockey_profile), "github.com/pushpaready86-lgtm", "https://github.com/pushpaready86-lgtm"),
             Triple(getString(R.string.about_website), "omartamimi.com", "https://omartamimi.com"),
             Triple(getString(R.string.about_guide), "omartamimi.com/tools/phonedive", "https://omartamimi.com/tools/phonedive/"),
             Triple(getString(R.string.about_github), "github.com/tamtom/phonedive", "https://github.com/tamtom/phonedive"),

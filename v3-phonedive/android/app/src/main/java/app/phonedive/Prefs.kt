@@ -35,7 +35,7 @@ class Prefs(context: Context) {
 
     /** Automatic backup failover for turn-based providers: "auto" | "off" | provider id. */
     var backupProvider: String
-        get() = str("backup_provider", "off")
+        get() = str("backup_provider", "auto")
         set(v) = put("backup_provider", v)
 
     // ---- Models per provider ----

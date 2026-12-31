@@ -458,6 +458,9 @@
     <string name="about_guide">Install Guide</string>
     <string name="about_github">GitHub (Source Code)</string>
     <string name="about_instagram">Instagram</string>
+    <string name="about_contributor_label">Earth Alexa &amp; Telugu contributor:</string>
+    <string name="about_rockey_github">Earth Alexa GitHub (Rockey)</string>
+    <string name="about_rockey_profile">Rockey GitHub Profile</string>
     <string name="about_license_title">Open-Source License (GNU GPLv3)</string>
     <string name="about_license_body">Copyright © 2026 Omar Altamimi. Licensed under GNU GPLv3 with Section 7(b) attribution terms. Anyone using, modifying, or redistributing this code or app must credit Omar Altamimi (omartamimi.com), link to github.com/tamtom/phonedive, keep this About screen intact, and share derivative source code under GPLv3.</string>
     <string name="about_view_license">View full license</string>

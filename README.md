@@ -3,7 +3,11 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.3.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.3.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.4.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.4.0.apk)
+
+## What's New in v3.4 (API Auto-Switch & Contributor Credits)
+- **API Auto-Switch (Default ON):** `backupProvider` defaults to `"auto"` so if the active API key fails or hits a rate limit, Earth Alexa seamlessly switches to the next configured provider (OpenRouter → Gemini Flash → DeepSeek → ChatGPT).
+- **Rockey GitHub Credits in About:** Added **Earth Alexa & Telugu contributor: Rockey (`@pushpaready86-lgtm`)** and clickable links to `github.com/pushpaready86-lgtm/robi-android` while keeping Omar Altamimi's GPLv3 credits intact.
 
 ## What's New in v3.3 (Auto-Send, Telugu Yes/No & VoicePrint UI)
 - **No More Repeated Yes/No Popup:** `yoloMode` defaults to `true` (toggleable in Settings) so messages & commands execute directly without confirmation loops.
