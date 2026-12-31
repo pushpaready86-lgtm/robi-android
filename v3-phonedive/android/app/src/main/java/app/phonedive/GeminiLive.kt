@@ -387,11 +387,11 @@ class GeminiLiveClient(
                     .put("required", JSONArray().put("source"))))
         ))
 
-        val silenceMs = svc.prefs.pauseMs.coerceIn(400, 1800)
+        val silenceMs = svc.prefs.pauseMs.coerceIn(300, 1500)
         val vad = JSONObject()
             .put("disabled", false)
-            .put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW")
-            .put("prefixPaddingMs", 300)
+            .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+            .put("prefixPaddingMs", 150)
             .put("silenceDurationMs", silenceMs)
 
         val handle = resumptionHandle?.takeIf { SystemClock.uptimeMillis() - handleAt < HANDLE_MAX_AGE_MS }
@@ -812,7 +812,7 @@ class GeminiLiveClient(
         }
         if (interrupted()) return "Interrupted. Check the current screen before continuing."
         val tAct = SystemClock.uptimeMillis()
-        svc.awaitIdle(quietMs = 200, maxMs = 1100)
+        svc.awaitIdle(quietMs = 120, maxMs = 600)
         val tSettle = SystemClock.uptimeMillis()
         var after = svc.screen.tree(forceFresh = true)
         // 1-shot safe missed-tap verification & recovery (Action #14).
@@ -828,7 +828,7 @@ class GeminiLiveClient(
                 val retryOut = svc.executor.run(retryCmd, after)
                 if (retryOut.ok) {
                     log += "auto-retry ${retryCmd.raw} -> ${retryOut.note}"
-                    svc.awaitIdle(quietMs = 180, maxMs = 900)
+                    svc.awaitIdle(quietMs = 120, maxMs = 500)
                     after = svc.screen.tree(forceFresh = true)
                 }
             } else {

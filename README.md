@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.6.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.6.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.7.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.7.0.apk)
+
+## What's New in v3.7 (Gemini Live 4 Default & Ultra-Fast VAD)
+- **Default `gemini-4-live`:** Switched default Live model from slower `gemini-live-1` to faster **`gemini-4-live`** (`Prefs.kt`).
+- **Faster Listening (`VAD`):** Set `endOfSpeechSensitivity` to **`END_SENSITIVITY_HIGH`**, lowered `prefixPaddingMs` (`300 → 150 ms`), and lowered `silenceMs` floor (`400 → 300 ms`) in `GeminiLive.kt`.
+- **Faster Action Settle:** Lowered `awaitIdle` settle wait (`1100 → 600 ms`, retry `900 → 500 ms`) saving up to ~0.5s after every tap/action.
 
 ## What's New in v3.6 (Test Key, VoicePrint Gate, Device Controls & Presets)
 - **Test API Key Button:** 1-tap **`Test API Key`** button in **Settings → Model → Custom API** pings `$baseUrl/models` and reports HTTP status immediately.
