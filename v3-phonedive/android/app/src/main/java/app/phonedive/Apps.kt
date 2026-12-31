@@ -190,30 +190,41 @@ class Apps(private val context: Context) {
 /** Commands that need no model: they run in a few milliseconds. */
 object Instant {
     private val phrases: Map<String, String> = buildMap {
-        for (p in listOf("back", "go back", "ارجع", "رجوع", "ارجع لورا", "لورا", "ورا", "رجعني")) put(p, "back")
-        for (p in listOf("home", "go home", "home screen", "الرئيسيه", "الشاشه الرئيسيه", "عالرئيسيه", "روح عالرئيسيه", "هوم"))
-            put(p, "home")
-        for (p in listOf("recent apps", "recents", "التطبيقات الاخيره", "البرامج المفتوحه")) put(p, "recents")
-        for (p in listOf("notifications", "show notifications", "الاشعارات", "افتح الاشعارات", "نزل الاشعارات"))
+        for (p in listOf(
+            "back", "go back", "venakki", "venakki vellu", "venakki ra", "వెనక్కి", "వెనక్కి వెళ్ళు", "బ్యాక్",
+            "ارجع", "رجوع", "ارجع لورا", "لورا", "ورا", "رجعني"
+        )) put(p, "back")
+        for (p in listOf(
+            "home", "go home", "home screen", "home ki vellu", "హోమ్", "హోమ్ స్క్రీన్", "హోమ్ కి వెళ్ళు",
+            "الرئيسيه", "الشاشه الرئيسيه", "عالرئيسيه", "روح عالرئيسيه", "هوم"
+        )) put(p, "home")
+        for (p in listOf("recent apps", "recents", "రీసెంట్ యాప్స్", "التطبيقات الاخيره", "البرامج المفتوحه")) put(p, "recents")
+        for (p in listOf("notifications", "show notifications", "నోటిఫికేషన్స్", "الاشعارات", "افتح الاشعارات", "نزل الاشعارات"))
             put(p, "notifications")
         for (p in listOf("quick settings", "الاعدادات السريعه")) put(p, "quicksettings")
         for (p in listOf(
             "screenshot", "screen shot", "take screenshot", "take a screenshot",
             "capture screen", "capture the screen",
+            "screenshot teey", "screenshot teesko", "screenshot theesko", "స్క్రీన్ షాట్", "స్క్రీన్ షాట్ తీయి",
             "لقطه شاشه", "خذ لقطه شاشه", "صور الشاشه", "صورلي الشاشه",
             "سكرين شوت", "خذ سكرين شوت", "اعمل سكرين شوت",
         )) put(p, "screenshot")
-        for (p in listOf("scroll down", "down", "go down", "انزل", "نزل", "لتحت", "انزل لتحت", "نزل لتحت", "سكرول لتحت"))
-            put(p, "scroll down")
-        for (p in listOf("scroll up", "up", "go up", "اطلع", "طلع", "لفوق", "اطلع لفوق", "طلع لفوق", "سكرول لفوق"))
-            put(p, "scroll up")
-        for (p in listOf("scroll right", "يمين")) put(p, "scroll right")
-        for (p in listOf("scroll left", "يسار", "شمال")) put(p, "scroll left")
-        for (p in listOf("enter", "search", "ابحث", "انتر")) put(p, "enter")
-        for (p in listOf("clear", "clear drawings", "امسح الرسم", "شيل الرسم")) put(p, "clear")
+        for (p in listOf(
+            "scroll down", "down", "go down", "kinda", "kindaki", "kindaku", "kinda scroll", "కింద", "కిందకి", "క్రిందకి", "స్క్రోల్ డౌన్",
+            "انزل", "نزل", "لتحت", "انزل لتحت", "نزل لتحت", "سكرول لتحت"
+        )) put(p, "scroll down")
+        for (p in listOf(
+            "scroll up", "up", "go up", "paiki", "paina", "paiki scroll", "పైకి", "పైన", "స్క్రోల్ అప్",
+            "اطلع", "طلع", "لفوق", "اطلع لفوق", "طلع لفوق", "سكرول لفوق"
+        )) put(p, "scroll up")
+        for (p in listOf("scroll right", "kudiki", "కుడివైపు", "يمين")) put(p, "scroll right")
+        for (p in listOf("scroll left", "edamaki", "ఎడమవైపు", "يسار", "شمال")) put(p, "scroll left")
+        for (p in listOf("enter", "search", "వెతుకు", "సెర్చ్", "ابحث", "انتر")) put(p, "enter")
+        for (p in listOf("clear", "clear drawings", "క్లియర్", "امسح الرسم", "شيل الرسم")) put(p, "clear")
     }
-    private val repeat = setOf("again", "more", "a little more", "keep going", "كمان", "كمان مره", "زيد", "كمان شوي", "بعد")
-    private val openPrefix = Regex("^(?:open|launch|start|افتح|افتحلي|افتح لي|شغل|شغللي|فوت على|روح على|ادخل على)\\s+(.+)$")
+    private val repeat = setOf("again", "more", "a little more", "keep going", "malli", "inka", "మళ్ళీ", "ఇంకా", "كمان", "كمان مره", "زيد", "كمان شوي", "بعد")
+    private val openPrefix = Regex("^(?:open|launch|start|teruvu|teravandi|తెరువు|తెరవండి|ఓపెన్|افتح|افتحلي|افتح لي|شغل|شغللي|فوت على|روح على|ادخل على)\\s+(.+)$")
+    private val openSuffix = Regex("^(.+?)\\s+(?:open chey|open cheyyi|open cheyandi|open chai|open chei|teruvu|teravandi|start chey|launch chey|ఓపెన్ చెయ్యి|ఓపెన్ చేయి|ఓపెన్ చేయండి|తెరువు|తెరవండి)$")
 
     private val leading = Regex("^(?:open|launch|go to|افتح|افتحلي|شغل|فوت على|روح على|ادخل على)\\s+(.+?)\\s+(?:and then|and|then|و بعدين|وبعدين|بعدين|و)\\s+.+$")
     private val leadingWa = Regex("^(?:افتح|افتحلي|شغل|فوت على|روح على|ادخل على)\\s+(\\S+(?:\\s\\S+)??)\\s+و\\S+.*$")
@@ -235,6 +246,10 @@ object Instant {
         phrases[t]?.let { return listOf(it) }
         if (t in repeat && lastScroll != null) return listOf(lastScroll)
         openPrefix.matchEntire(t)?.let { m ->
+            val name = BilingualAppMatch.stripWrappers(m.groupValues[1])
+            if (name.split(' ').size <= 4 && apps.find(name) != null) return listOf("open ${Observation.quote(name)}")
+        }
+        openSuffix.matchEntire(t)?.let { m ->
             val name = BilingualAppMatch.stripWrappers(m.groupValues[1])
             if (name.split(' ').size <= 4 && apps.find(name) != null) return listOf("open ${Observation.quote(name)}")
         }

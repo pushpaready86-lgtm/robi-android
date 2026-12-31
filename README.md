@@ -3,9 +3,14 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (42 MB, minified release):** [EarthAlexa-v3.0.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.0.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.1.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.1.0.apk)
 
-## What's New in v3.0
+## What's New in v3.1 (Speed & Telugu Upgrade)
+- **Faster Voice Response:** End-of-speech pause reduced from `800 ms` → `450 ms`, wake trigger delay `140 ms` → `50 ms`, restart delay `250 ms` → `120 ms`.
+- **0ms Telugu/Tanglish Instant Commands:** `venakki`, `home`, `kinda`, `paiki`, `screenshot teey`, `<app> open chey`, `యూట్యూబ్ ఓపెన్ చెయ్యి` run locally in `<50 ms` with zero AI wait.
+- **Zero-Thinking Default + `en-IN,te-IN`:** `thinkingMode = "off"` by default for snappier steps, plus native Telugu (`te-IN`) preset in **Voice & AI Language**.
+
+## Core Features (v3.0 Base)
 - **Gemini Live WebSocket (`BidiGenerateContent`):** Real-time duplex voice + screen vision with a free `AIza...` Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 - **Hardware Acoustic Echo Cancellation (AEC):** Android 13+ `NativeEchoInput` lets you talk even while YouTube or audio plays.
 - **Offline Silero VAD + Wake Word:** Zero cloud audio sent until triggered. Default custom wake word set to **`"Hey Rockey"`** (with Telugu script `"రాకీ"` / `"హే రాకీ"` & ASR variant matching in `WakeWordMatcher.kt`).

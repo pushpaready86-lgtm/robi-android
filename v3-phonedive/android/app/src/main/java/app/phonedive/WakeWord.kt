@@ -164,13 +164,16 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
     }
 
     private fun customWakeLanguageTag(phrase: String): String {
+        if (Telugu.has(phrase)) {
+            return prefs.languageList.firstOrNull { it.startsWith("te", ignoreCase = true) } ?: "te-IN"
+        }
         if (Words.hasArabic(phrase)) {
             return prefs.languageList.firstOrNull { it.startsWith("ar", ignoreCase = true) } ?: "ar-JO"
         }
         if (prefs.languageMode != VoiceLanguages.AUTO_CODE) {
             return VoiceLanguages.bcp47Locale(prefs.languageMode)
         }
-        return prefs.languageList.firstOrNull { it.startsWith("en", ignoreCase = true) } ?: "en-US"
+        return prefs.languageList.firstOrNull { it.startsWith("en", ignoreCase = true) } ?: "en-IN"
     }
 
     private fun startCustomRecognizer() {
@@ -210,7 +213,7 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
             L.i(TAG, "WakeWord TRIGGERED! (custom='$phrase', heard='${hit.take(80)}')")
             destroyCustomRecognizer()
             chime()
-            main.postDelayed({ if (!released) onWake() }, 140L)
+            main.postDelayed({ if (!released) onWake() }, 50L)
             return true
         }
 
@@ -228,7 +231,7 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
 
             override fun onResults(results: Bundle?) {
                 if (!tryMatch(results) && running && !released) {
-                    scheduleCustomRestart(250L)
+                    scheduleCustomRestart(120L)
                 }
             }
 

@@ -18,8 +18,9 @@ object VoiceLanguages {
     const val AUTO_CODE = "auto"
 
     val presets: List<VoiceLanguageOption> = listOf(
-        VoiceLanguageOption("en", "English", "English", "en-US"),
-        VoiceLanguageOption("auto", "Auto", "Auto", "en-US"),
+        VoiceLanguageOption("en", "English", "English", "en-IN"),
+        VoiceLanguageOption("auto", "Auto", "Auto", "en-IN"),
+        VoiceLanguageOption("te", "తెలుగు", "Telugu", "te-IN"),
         VoiceLanguageOption("ar", "العربية", "Arabic", "ar-SA"),
         VoiceLanguageOption("es", "Español", "Spanish", "es-ES"),
         VoiceLanguageOption("fr", "Français", "French", "fr-FR"),

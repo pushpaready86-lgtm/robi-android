@@ -87,7 +87,7 @@ class Prefs(context: Context) {
     /** Adaptive reasoning mode for turn-based planners (OpenRouter, DeepSeek, Gemini Flash, ChatGPT): "auto" | "off" | "low". */
     /** What a new request does while a task runs: "steer" (change the task) or "queue" (wait for its end). */
     var whileBusy: String get() = str("while_busy", "steer"); set(v) = put("while_busy", v)
-    var thinkingMode: String get() = str("thinking_mode", "auto"); set(v) = put("thinking_mode", v)
+    var thinkingMode: String get() = str("thinking_mode", "off"); set(v) = put("thinking_mode", v)
     var claudeModel: String get() = str("claude_model", "sonnet"); set(v) = put("claude_model", v)
     var claudeEffort: String get() = str("claude_effort", "low"); set(v) = put("claude_effort", v)
     var bridgeUrl: String get() = str("bridge_url", "http://127.0.0.1:8765"); set(v) = put("bridge_url", v)
@@ -105,13 +105,13 @@ class Prefs(context: Context) {
         set(v) = put("mic_mode", v)
     var followUpSeconds: Int get() = int("follow_up_sec", 20); set(v) = put("follow_up_sec", v.coerceIn(0, 60))
     var volumePtt: Boolean get() = bool("volume_ptt", true); set(v) = put("volume_ptt", v)
-    var languages: String get() = str("languages", "en-US,ar-JO"); set(v) = put("languages", v)
+    var languages: String get() = str("languages", "en-IN,te-IN"); set(v) = put("languages", v)
     /** Strict spoken/audio-input & reply language mode: "en" (default, "auto" on an Arabic phone), or any preset/custom BCP-47 code. */
     var languageMode: String
-        get() = VoiceLanguages.normalize(sp.getString("language_mode", null) ?: if (Strings.deviceDefault() == Strings.LANG_AR) "auto" else null)
+        get() = VoiceLanguages.normalize(sp.getString("language_mode", null) ?: "auto")
         set(v) = put("language_mode", VoiceLanguages.normalize(v))
     val language get() = languageList.first()
-    val languageList get() = languages.split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("en-US", "ar-JO") }
+    val languageList get() = languages.split(',').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("en-IN", "te-IN") }
     var onDeviceSpeech: Boolean get() = bool("on_device_speech", true); set(v) = put("on_device_speech", v)
     /** Android 13+ hardware AEC pipe for SpeechRecognizer so voice works while videos/TTS play out loud. */
     var nativeAecEnabled: Boolean get() = bool("native_aec_enabled", true); set(v) = put("native_aec_enabled", v)
@@ -119,7 +119,7 @@ class Prefs(context: Context) {
     var sttEngine: String get() = str("stt_engine", "gemini"); set(v) = put("stt_engine", v)
     var sttModel: String get() = str("stt_model", "gemini-transcribe-live-1"); set(v) = put("stt_model", v)
     /** Silence that ends an utterance, in milliseconds. Used by the Gemini speech-to-text. */
-    var pauseMs: Int get() = int("pause_ms", 800); set(v) = put("pause_ms", v.coerceIn(400, 5000))
+    var pauseMs: Int get() = int("pause_ms", 450); set(v) = put("pause_ms", v.coerceIn(300, 5000))
 
     /** Optional custom wake phrase; empty or "Hey Jarvis" uses the bundled offline ONNX model. */
     var customWakeWord: String
