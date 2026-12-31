@@ -16,6 +16,7 @@ object Assistants {
         Provider("deepseek", "DeepSeek", "DeepSeek", R.drawable.ic_ai_deepseek),
         Provider("openrouter", "OpenRouter", "OpenRouter", R.drawable.ic_ai_openrouter),
         Provider("claude", "Claude", "Claude", R.drawable.ic_ai_claude),
+        Provider("custom", "Custom API", "Custom", R.drawable.ic_ai_openrouter),
     )
 
     fun provider(id: String) = all.firstOrNull { it.id == id } ?: all.first()

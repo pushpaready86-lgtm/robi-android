@@ -91,6 +91,8 @@ class Prefs(context: Context) {
     var claudeModel: String get() = str("claude_model", "sonnet"); set(v) = put("claude_model", v)
     var claudeEffort: String get() = str("claude_effort", "low"); set(v) = put("claude_effort", v)
     var bridgeUrl: String get() = str("bridge_url", "http://127.0.0.1:8765"); set(v) = put("bridge_url", v)
+    var customApiBaseUrl: String get() = str("custom_api_base_url", "https://api.groq.com/openai/v1"); set(v) = put("custom_api_base_url", v.trim())
+    var customApiModel: String get() = str("custom_api_model", "llama-3.3-70b-versatile"); set(v) = put("custom_api_model", v.trim())
 
     // ---- App UI Language ----
     // "en" (English, default) | "ar" (Arabic)
@@ -210,6 +212,7 @@ class Prefs(context: Context) {
             "chatgpt" -> chatGptSignedIn
             "deepseek" -> !deepseekKey.isNullOrBlank()
             "claude" -> bridgeUrl.isNotBlank()
+            "custom" -> !customApiKey.isNullOrBlank() && customApiBaseUrl.isNotBlank()
             else -> true
         }
 
@@ -221,6 +224,7 @@ class Prefs(context: Context) {
         "chatgpt" -> chatGptSignedIn
         "deepseek" -> !deepseekKey.isNullOrBlank()
         "claude" -> bridgeUrl.isNotBlank()
+        "custom" -> !customApiKey.isNullOrBlank() && customApiBaseUrl.isNotBlank()
         else -> false
     }
 
@@ -233,6 +237,7 @@ class Prefs(context: Context) {
         set(v) = setSecret("gmk", v)
     var openaiKey: String? get() = getSecret("oak"); set(v) = setSecret("oak", v)
     var openrouterKey: String? get() = getSecret("ork"); set(v) = setSecret("ork", v)
+    var customApiKey: String? get() = getSecret("cak"); set(v) = setSecret("cak", v)
     var chatGptAccessToken: String? get() = getSecret("cg_at"); set(v) = setSecret("cg_at", v)
     var chatGptRefreshToken: String? get() = getSecret("cg_rt"); set(v) = setSecret("cg_rt", v)
     var skydiveAccessToken: String? get() = getSecret("sd_at"); set(v) = setSecret("sd_at", v)

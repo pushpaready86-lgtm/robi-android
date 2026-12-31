@@ -121,6 +121,81 @@ class ChatGptPlanner(
 }
 
 /**
+ * Custom OpenAI-compatible streaming planner (Groq, Together, Cerebras, Ollama, custom proxy, etc.).
+ */
+class CustomOpenAiPlanner(
+    private val baseUrl: String,
+    private val key: String,
+    private val model: String,
+) : Planner {
+    override val name = "custom:$model"
+
+    private fun endpoint(): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        return if (clean.endsWith("/chat/completions")) clean else "$clean/chat/completions"
+    }
+
+    override suspend fun stream(turn: Turn, onText: (String) -> Unit) {
+        var emitted = false
+        val tracking: (String) -> Unit = { chunk ->
+            if (chunk.isNotEmpty()) emitted = true
+            onText(chunk)
+        }
+        try {
+            streamOnce(turn, includeImage = turn.image != null, onText = tracking)
+        } catch (e: PlannerError) {
+            val msg = e.message.orEmpty().lowercase()
+            if (!emitted && turn.image != null && (msg.contains("image") || msg.contains("vision") || msg.contains("400"))) {
+                streamOnce(turn, includeImage = false, onText = tracking)
+            } else throw e
+        }
+    }
+
+    private suspend fun streamOnce(turn: Turn, includeImage: Boolean, onText: (String) -> Unit) {
+        val userContent: Any = if (includeImage && turn.image != null) {
+            JSONArray()
+                .put(JSONObject().put("type", "text").put("text", turn.text))
+                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,${turn.image}")))
+        } else {
+            turn.text
+        }
+        val body = JSONObject()
+            .put("model", model)
+            .put("stream", true)
+            .put("temperature", 0.15)
+            .put("max_tokens", 700)
+            .put("messages", JSONArray()
+                .put(JSONObject().put("role", "system").put("content", turn.system))
+                .put(JSONObject().put("role", "user").put("content", userContent)))
+            .toString()
+
+        val req = Request.Builder()
+            .url(endpoint())
+            .header("Authorization", "Bearer $key")
+            .header("Accept", "text/event-stream")
+            .post(body.toRequestBody(JSON_MEDIA))
+            .build()
+
+        executeCancellable(Http.cloud.newCall(req)) { res ->
+            if (!res.isSuccessful) {
+                val err = res.body?.string()?.take(300).orEmpty()
+                throw PlannerError("Custom API HTTP ${res.code} $err".trim())
+            }
+            val reader = res.body?.charStream()?.buffered() ?: return@executeCancellable
+            while (true) {
+                coroutineContext.ensureActive()
+                val line = reader.readLine() ?: break
+                if (!line.startsWith("data:")) continue
+                val data = line.substring(5).trim()
+                if (data == "[DONE]") break
+                val delta = extractChatDeltaContent(data)
+                if (!delta.isNullOrEmpty()) onText(delta)
+            }
+        }
+    }
+}
+
+/**
  * 2. DeepSeek Planner (`deepseek-flash` = DeepSeek-V4.1-Flash) over warm OkHttp HTTP/2 pool.
  * Thinking disabled for instant first-token streaming; prompt-cache-first structure gives $0.003/1M off-peak hits.
  */

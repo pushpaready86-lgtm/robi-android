@@ -701,6 +701,12 @@ class Agent(private val svc: AgentService) {
         "deepseek" -> prefs.deepseekKey?.let { DeepSeekPlanner(it, prefs.deepseekModel) }
         "gemini_flash", "gemini_live" -> prefs.geminiKey?.let { GeminiFlashPlanner(it, prefs.geminiFlashModel) }
         "claude" -> prefs.bridgeUrl.takeIf { it.isNotBlank() }?.let { BridgePlanner(it, prefs.claudeModel, prefs.claudeEffort) }
+        "custom" -> {
+            val k = prefs.customApiKey?.trim().orEmpty()
+            val u = prefs.customApiBaseUrl.trim()
+            val m = prefs.customApiModel.trim()
+            if (k.isNotEmpty() && u.isNotEmpty() && m.isNotEmpty()) CustomOpenAiPlanner(u, k, m) else null
+        }
         else -> null
     }
 
@@ -719,7 +725,7 @@ class Agent(private val svc: AgentService) {
         val bp = prefs.backupProvider
         if (bp != "off") {
             if (bp == "auto") {
-                val order = listOf("openrouter", "gemini_flash", "deepseek", "chatgpt")
+                val order = listOf("openrouter", "gemini_flash", "deepseek", "custom", "chatgpt")
                 for (cand in order) {
                     if (cand == prefs.provider) continue
                     makeSinglePlanner(cand)?.let { backups += it }
@@ -973,14 +979,15 @@ class Agent(private val svc: AgentService) {
         "deepseek" -> "DeepSeek"
         "gemini_flash" -> "Gemini Flash"
         "claude" -> "Claude"
+        "custom" -> "Custom API"
         else -> prefs.provider
     }
 
     private suspend fun waitForHands() {
-        while (SystemClock.uptimeMillis() - lastUserTouch < 1100) delay(120)
+        while (SystemClock.uptimeMillis() - lastUserTouch < 500) delay(80)
     }
 
-    /** Captures element table + crisp 960px Q78 screenshot (with Set-of-Marks when labels are sparse or stuck). */
+    /** Captures element table + fast 720px Q65 screenshot (with Set-of-Marks when labels are sparse or stuck). */
     private suspend fun look(task: Task?, n: Int): Observation {
         val obs = svc.screen.tree()
         val wantImage = when (prefs.screenshots) {
@@ -992,7 +999,7 @@ class Agent(private val svc: AgentService) {
         }
         if (wantImage) {
             val useSom = prefs.setOfMarks && (obs.labelled < 8 || (task?.stuck ?: 0) > 0)
-            obs.image = svc.screen.captureClean(maxDim = 960, quality = 78, somFor = if (useSom) obs else null)
+            obs.image = svc.screen.captureClean(maxDim = 720, quality = 65, somFor = if (useSom) obs else null)
             obs.somAnnotated = useSom && obs.image != null
         }
         return obs

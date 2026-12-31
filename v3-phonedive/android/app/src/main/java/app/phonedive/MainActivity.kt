@@ -1987,6 +1987,7 @@ class MainActivity : Activity() {
             Triple("deepseek", "DeepSeek Flash", getString(if (prefs.deepseekKey != null) R.string.provider_tag_ready else R.string.provider_tag_api_key)),
             Triple("gemini_flash", "Gemini 3.8 Flash", getString(R.string.provider_tag_free_api)),
             Triple("claude", "Claude", getString(R.string.provider_tag_local_bridge)),
+            Triple("custom", "Custom API", "Any Key"),
         )
         for ((id, title, tag) in items) {
             val active = prefs.provider == id
@@ -2215,6 +2216,25 @@ class MainActivity : Activity() {
                     prefs.bridgeUrl = u.text.toString().trim().ifEmpty { "http://127.0.0.1:8765" }
                     Toast.makeText(this, getString(R.string.toast_saved), Toast.LENGTH_SHORT).show()
                 })
+                providerConfig.addView(mutedText("Phone tip: Claude Bridge needs a PC running on Wi-Fi/Tailscale. For direct phone-only use, pick Custom API."), lp(top = 6))
+            }
+            "custom" -> {
+                val url = cleanInput("Base URL (e.g. https://api.groq.com/openai/v1)", prefs.customApiBaseUrl)
+                val model = cleanInput("Model ID (e.g. llama-3.3-70b-versatile)", prefs.customApiModel)
+                val key = cleanInput(if (prefs.customApiKey != null) getString(R.string.hint_key_saved_update) else "Custom API Key", "", secret = true)
+                providerConfig.addView(url, lp(bottom = 6))
+                providerConfig.addView(model, lp(bottom = 6))
+                providerConfig.addView(keySaveRow(key, getString(R.string.btn_save)) {
+                    prefs.customApiBaseUrl = url.text.toString().trim().ifEmpty { "https://api.groq.com/openai/v1" }
+                    prefs.customApiModel = model.text.toString().trim().ifEmpty { "llama-3.3-70b-versatile" }
+                    key.text.toString().trim().takeIf { it.isNotEmpty() }?.let {
+                        prefs.customApiKey = it
+                        key.setText("")
+                        key.hint = getString(R.string.hint_key_saved)
+                    }
+                    Toast.makeText(this, getString(R.string.toast_saved), Toast.LENGTH_SHORT).show()
+                })
+                providerConfig.addView(mutedText("Works with any OpenAI-compatible API directly on your phone (Groq, Together, Cerebras, Ollama, OpenAI proxy)."), lp(top = 6))
             }
         }
         // Global Automatic Backup Failover selector (for all turn-based providers)
@@ -2817,6 +2837,7 @@ class MainActivity : Activity() {
             "deepseek" to "DeepSeek",
             "chatgpt" to "ChatGPT",
             "claude" to "Claude",
+            "custom" to "Custom API",
         )
 
     private fun addBackupProviderPicker() {

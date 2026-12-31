@@ -3,7 +3,13 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.4.1.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.4.1.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.5.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.5.0.apk)
+
+## What's New in v3.5 (Faster Multi-Step Turns & Custom API Key)
+- **~2x Faster Visual Multi-Step Turns:** Lowered screenshot capture from `960px Q78` → `720px Q65` (~55% smaller upload) and `waitForHands` from `1100 ms` → `500 ms` for faster Instagram/YouTube/Maps tasks.
+- **Custom API Provider (`CustomOpenAiPlanner`):** Added **Settings → Model → Custom API (`Any Key`)** with Base URL + Model ID + encrypted API Key so any OpenAI-compatible key (Groq, Together, Cerebras, Ollama, proxy) works directly on your phone.
+- **Auto-Failover Updated:** `"custom"` added to the automatic backup failover chain.
+- **Claude Bridge Phone Clarification:** Updated URL hint with PC LAN/Tailscale IP example.
 
 ## What's New in v3.4.1 (Instant Listening & Clean About Layout)
 - **Instant `"Listening"` State:** Emits `onListening(true)` before recognizer/STT startup in `Voice.kt` (retry delay `350 ms → 120 ms`) and immediately in `AgentService.kt` Live mode.
