@@ -391,11 +391,11 @@ class GeminiLiveClient(
                     .put("required", JSONArray().put("source"))))
         ))
 
-        val silenceMs = svc.prefs.pauseMs.coerceIn(250, 1500)
+        val silenceMs = svc.prefs.pauseMs.coerceIn(450, 1500)
         val vad = JSONObject()
             .put("disabled", false)
-            .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
-            .put("prefixPaddingMs", 100)
+            .put("endOfSpeechSensitivity", "END_SENSITIVITY_MEDIUM")
+            .put("prefixPaddingMs", 200)
             .put("silenceDurationMs", silenceMs)
 
         val handle = resumptionHandle?.takeIf { SystemClock.uptimeMillis() - handleAt < HANDLE_MAX_AGE_MS }

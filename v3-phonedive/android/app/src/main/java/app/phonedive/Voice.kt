@@ -261,7 +261,7 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
             engine = ENGINE_ANDROID
             stt.stop()
             if (recognizer == null) create()
-            runCatching { recognizer!!.startListening(intent()) }.onFailure { restart(120, recreate = true) }
+            runCatching { recognizer!!.startListening(intent()) }.onFailure { restart(350, recreate = true) }
         }
     }
 

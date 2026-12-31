@@ -182,8 +182,14 @@ class AgentService : AccessibilityService(), Voice.Listener {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Intent.ACTION_USER_PRESENT) return
             if (!::prefs.isInitialized) return
-            L.i(TAG, "Phone unlocked -> auto-arming Earth Alexa (micMode=${prefs.micMode})")
-            if (prefs.micMode == "wake") armWakeIfEnabled()
+            if (prefs.micMode == "wake" && prefs.hasActiveCredentials) {
+                if (!sessionOn) {
+                    L.i(TAG, "Phone unlocked -> starting wake session")
+                    startSession(listenNow = false)
+                } else {
+                    armWakeIfEnabled()
+                }
+            }
             scope.launch { Updates.checkAndNotify(applicationContext, prefs) }
         }
     }

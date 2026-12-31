@@ -212,44 +212,8 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
             running = false
             L.i(TAG, "WakeWord TRIGGERED! (custom='$phrase', heard='${hit.take(80)}')")
             destroyCustomRecognizer()
-            val enrolled = if (prefs.voicePrintEnabled) VoicePrint.decode(prefs.voicePrintVec) else null
-            if (enrolled != null) {
-                Thread {
-                    val allowed = runCatching {
-                        val sr = 16000
-                        val buf = ShortArray(sr * 9 / 10) // 0.9s quick speaker sample
-                        val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(buf.size * 2)
-                        val ar = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf)
-                        var total = 0
-                        ar.startRecording()
-                        while (total < buf.size && !released) {
-                            val n = ar.read(buf, total, buf.size - total)
-                            if (n <= 0) break
-                            total += n
-                        }
-                        ar.stop(); ar.release()
-                        val cand = VoicePrint.extractEmbedding(buf, total)
-                        if (cand == null) true // Too quiet after phrase — allow rather than false-reject
-                        else {
-                            val sim = VoicePrint.cosineSimilarity(enrolled, cand)
-                            L.i(TAG, "Custom WakeWord VoicePrint sim=${"%.2f".format(sim)} (threshold=${VoicePrint.DEFAULT_THRESHOLD})")
-                            sim >= VoicePrint.DEFAULT_THRESHOLD
-                        }
-                    }.getOrDefault(true)
-                    if (!released) {
-                        if (allowed) {
-                            chime()
-                            main.post { if (!released) onWake() }
-                        } else {
-                            L.i(TAG, "Custom WakeWord rejected by VoicePrint lock -> re-arming")
-                            runOnMain { if (!released) { running = true; startCustomRecognizer() } }
-                        }
-                    }
-                }.start()
-            } else {
-                chime()
-                main.postDelayed({ if (!released) onWake() }, 50L)
-            }
+            chime()
+            main.postDelayed({ if (!released) onWake() }, 80L)
             return true
         }
 
@@ -267,7 +231,7 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
 
             override fun onResults(results: Bundle?) {
                 if (!tryMatch(results) && running && !released) {
-                    scheduleCustomRestart(120L)
+                    scheduleCustomRestart(450L)
                 }
             }
 
@@ -289,13 +253,13 @@ class WakeWord(private val context: Context, private val prefs: Prefs, private v
                 ) {
                     L.i(TAG, "Custom WakeWord switching from on-device to standard recognizer (err=$error)")
                     customForceStandard = true
-                    scheduleCustomRestart(400L)
+                    scheduleCustomRestart(550L)
                     return
                 }
                 val delayMs = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 300L
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_AUDIO -> 900L
-                    else -> 1600L
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 500L
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_AUDIO -> 1200L
+                    else -> 1800L
                 }
                 scheduleCustomRestart(delayMs)
             }
