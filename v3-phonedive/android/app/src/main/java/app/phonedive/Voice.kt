@@ -248,6 +248,7 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
 
     private fun begin() {
         if (!wanted || tts.speaking) return
+        listener.onListening(true, inFollowUp)
         if (geminiUsable()) {
             engine = ENGINE_GEMINI
             runCatching { recognizer?.cancel() }
@@ -260,9 +261,8 @@ class Voice(private val context: Context, private val prefs: Prefs, private val 
             engine = ENGINE_ANDROID
             stt.stop()
             if (recognizer == null) create()
-            runCatching { recognizer!!.startListening(intent()) }.onFailure { restart(350, recreate = true) }
+            runCatching { recognizer!!.startListening(intent()) }.onFailure { restart(120, recreate = true) }
         }
-        listener.onListening(true, inFollowUp)
     }
 
     private fun geminiUsable(): Boolean =

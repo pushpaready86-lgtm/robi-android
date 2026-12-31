@@ -920,18 +920,18 @@ class MainActivity : Activity() {
             setTextColor(textHint)
         }, lp(top = 2, bottom = 10))
         creatorCard.addView(TextView(this).apply {
-            text = "${getString(R.string.about_creator_label)} ${getString(R.string.about_creator_name)} (${getString(R.string.about_creator_handle)})"
+            text = "${getString(R.string.about_contributor_label)} Rockey (@pushpaready86-lgtm)"
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(accentBlueDeep)
-        }, lp(bottom = 6))
-        creatorCard.addView(setupDetail(getString(R.string.about_bio)))
+        }, lp(bottom = 8))
         creatorCard.addView(TextView(this).apply {
-            text = "${getString(R.string.about_contributor_label)} Rockey (@pushpaready86-lgtm)"
-            textSize = 13.5f
+            text = "${getString(R.string.about_creator_label)} ${getString(R.string.about_creator_name)} (${getString(R.string.about_creator_handle)})"
+            textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(textPrimary)
-        }, lp(top = 10))
+            setTextColor(textHint)
+        }, lp(bottom = 4))
+        creatorCard.addView(setupDetail(getString(R.string.about_bio)))
         page.addView(creatorCard, lp(bottom = 16))
 
         page.addView(sectionLabel(getString(R.string.about_links_title)), lp(bottom = 8))

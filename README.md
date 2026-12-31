@@ -3,7 +3,11 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.4.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.4.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.4.1.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.4.1.apk)
+
+## What's New in v3.4.1 (Instant Listening & Clean About Layout)
+- **Instant `"Listening"` State:** Emits `onListening(true)` before recognizer/STT startup in `Voice.kt` (retry delay `350 ms → 120 ms`) and immediately in `AgentService.kt` Live mode.
+- **Clean About Screen (Option 1):** **Earth Alexa — Rockey (`@pushpaready86-lgtm`)** & GitHub links appear prominently at the top, with the required upstream GNU GPLv3 attribution neatly placed below.
 
 ## What's New in v3.4 (API Auto-Switch & Contributor Credits)
 - **API Auto-Switch (Default ON):** `backupProvider` defaults to `"auto"` so if the active API key fails or hits a rate limit, Earth Alexa seamlessly switches to the next configured provider (OpenRouter → Gemini Flash → DeepSeek → ChatGPT).

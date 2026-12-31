@@ -388,8 +388,10 @@ class AgentService : AccessibilityService(), Voice.Listener {
             (prefs.provider == "gemini_live" && !prefs.geminiKey.isNullOrBlank()) ||
             (prefs.provider == "openai_realtime" && !prefs.openaiKey.isNullOrBlank())) {
             if (agent.startLiveIfSelected()) {
-                if (listenNow) agent.liveClient?.setMicActive(true)
-                else if (prefs.micMode == "wake") armWakeIfEnabled()
+                if (listenNow) {
+                    overlay.state(AgentState.LISTENING)
+                    agent.liveClient?.setMicActive(true)
+                } else if (prefs.micMode == "wake") armWakeIfEnabled()
                 return
             }
         }
