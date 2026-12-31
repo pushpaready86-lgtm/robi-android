@@ -1,52 +1,26 @@
-<p align="center">
-  <img src="assets/earth_alexa_logo.png" width="140" alt="Earth Alexa Logo" />
-</p>
+# Earth Alexa v3.0 🌍🎙️
 
-# Earth Alexa v2.5.0 — Rockey's Offline Jarvis AI Phone Agent (Android)
-
-**Earth Alexa (`com.rockey.earthalexa`)** is a free, fast, open-source Android voice & screen-control agent with a **Skydive-style dark OLED UI**, **custom glowing launcher logo**, **minimal auto-hiding popup pill (zero screen cursor)**, **hybrid Vosk + Google STT Telugu/Tanglish voice engine**, **Contacts calling**, **WhatsApp direct messaging**, and **auto-start on phone reboot**.
-
-Based on [OpenDive](https://github.com/hiteshkumarnehra800-stack/opendive) (MIT License).
-
----
+Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
+- **Latest APK (42 MB, minified release):** [EarthAlexa-v3.0.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.0.0.apk)
 
-**[Download EarthAlexa-v2.5.0.apk (74 MB)](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v2.5.0.apk)**
+## What's New in v3.0
+- **Gemini Live WebSocket (`BidiGenerateContent`):** Real-time duplex voice + screen vision with a free `AIza...` Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+- **Hardware Acoustic Echo Cancellation (AEC):** Android 13+ `NativeEchoInput` lets you talk even while YouTube or audio plays.
+- **Offline Silero VAD + Wake Word:** Zero cloud audio sent until triggered. Default custom wake word set to **`"Hey Rockey"`** (with Telugu script `"రాకీ"` / `"హే రాకీ"` & ASR variant matching in `WakeWordMatcher.kt`).
+- **Phonetic Telugu App Matching (`Telugu.kt`):** Transliterates Telugu script app names (e.g. `"యూట్యూబ్"`, `"వాట్సాప్"`) into consonant skeletons to match installed apps automatically.
+- **Multiple Triggers:** Volume-Down Push-to-Talk, Quick Settings Tile, Home Widget, Default Assistant, and floating paper-plane pointer.
+- **Custom Logo:** Glowing Earth Alexa launcher icon (`com.rockey.earthalexa`).
 
-- **Version:** `v2.5.0` (`versionCode 17`)
-- **Package ID:** `com.rockey.earthalexa`
-- **Android Support:** Android 8.0+ (`minSdk 26`, `targetSdk 34`)
-- **Offline Wake Engine:** `vosk-model-small-en-in-0.4` (bundled — zero beeps, zero cloud!)
-- **Unit Tests:** **68/68 passed**
+## Quick 3-Step Setup on Android
+1. Install `EarthAlexa-v3.0.0.apk` and grant **Microphone** permission.
+2. Enable **Earth Alexa Controls** in **Settings → Accessibility**.
+   - On Android 13+: open **App info → ⋮ → Allow restricted settings** first if the switch is greyed out.
+3. Paste a free **Gemini API key** (`AIza...`) from [aistudio.google.com/apikey](https://aistudio.google.com/apikey) inside **Settings → Model**.
 
----
-
-## What's New in v2.5.0
-
-- **Custom Earth Alexa Logo** — launcher icon across all densities + inside the app header.
-- **Crystal-Clear UI + `?` Features Guide** — tap `?` anytime to view every command in plain English/Tanglish; 4 tappable status pills (`Control`, `Popup`, `Mic`, `Contacts`).
-- **Contacts Name Calling** — *"Amma ki call chey"*, *"call Ravi"*, *"రవి కి కాల్ చెయ్"* (`ACTION_DIAL`, safe).
-- **WhatsApp Direct Messaging** — *"Ravi ki hi ani whatsapp pampu"*, *"send hello to 9876543210 on whatsapp"*.
-- **Auto-Start on Phone Reboot (`BootReceiver`)** — restarts Jarvis automatically after reboot when enabled.
-- **Native Telugu TTS Auto-Select** — switches TTS to `te-IN` automatically when speaking Telugu script.
-- **Zero Cursor Dot** — minimal Dynamic-Island / Siri-style floating pill popup only.
-- **Hybrid Voice (Vosk → Google STT)** — silent offline `"Hey Rockey"` wake word + high-accuracy Telugu/Tanglish command capture.
-- **Instant Direct Intents** — Volume, Mute, Time, Date, Battery, YouTube search, Maps search, Alarm, Dialer.
-- **1-Tap Gemini Free-Tier Preset** — tap `⚙` → Google Gemini → paste a free key from `aistudio.google.com/apikey`.
-
----
-
-## Quick Phone Setup
-
-1. Install **`EarthAlexa-v2.5.0.apk`** (allow *Install unknown apps*).
-2. Tap the top status pills to enable **Control**, **Popup**, **Mic**, and **Contacts**.
-3. Set **Phone Settings → Apps → Earth Alexa → Battery → Unrestricted**.
-4. Tap **`⚡ Jarvis Background`** until it turns green (**`Jarvis ACTIVE`**).
-5. Minimize the app and say **`"Hey Rockey"`** in any app — or tap **`?`** for all commands!
-
----
-
-## License
-
-MIT License (preserving original OpenDive attribution in [`LICENSE`](LICENSE)).
+## Source Code & Licenses
+- **`v3-phonedive/`** contains the full Earth Alexa v3.0 source code derived from **[PhoneDive](https://github.com/tamtom/phonedive)**.
+- **GNU GPLv3 (Section 7(b) Attribution):** Copyright © 2026 **Omar Altamimi** ([omartamimi.com](https://omartamimi.com)). Original repository: [github.com/tamtom/phonedive](https://github.com/tamtom/phonedive). The in-app About screen and GPLv3 license are preserved intact.
+- **MIT License:** `v3-phonedive/android/app/src/main/java/app/phonedive/Telugu.kt` is adapted from [ManiraM-1/spacejump](https://github.com/ManiraM-1/spacejump).
+- Legacy v1.0–v2.5 OpenDive code remains in `android/` for reference.
