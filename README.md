@@ -3,7 +3,10 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.0.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.0.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.0.1.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.0.1.apk)
+
+## What's New in v4.0.1 (Update 404 Fix)
+- **Fixed Update Button 404:** `MainActivity.kt` now uses dynamic `Updates.apkUrlFor(latest)` instead of a stale static APK URL, with permanent fallback to `github.com/pushpaready86-lgtm/robi-android/tree/main/releases`.
 
 ## What's New in v4.0 (New Cursor Logo, Moving Pointer & Even Faster Live)
 - **Original Upgraded Cursor Logo:** Brand-new copyright-safe obsidian-black rounded pointer arrow with crisp white outline & electric cyan Earth glow across all app launcher icons (`mipmap-*`).

@@ -1614,7 +1614,8 @@ class MainActivity : Activity() {
             }, lp(bottom = 4))
             addView(setupDetail(getString(R.string.update_desc)), lp(bottom = 10))
             addView(pillButton(getString(R.string.update_button), accentBlue) {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updates.APK_URL)))
+                val url = if (latest.isNotBlank()) Updates.apkUrlFor(latest) else Updates.APK_URL
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             })
             addView(setupLink(getString(R.string.btn_not_now)) { prefs.laterVersion = latest; renderUpdateCard() }, lp(top = 6))
         }, lp(bottom = 14))

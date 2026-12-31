@@ -23,8 +23,8 @@ object Updates {
     private const val CHANNEL_ID = "earthalexa_updates"
     private const val NOTIF_ID = 9042
 
-    /** Legacy constant kept for compatibility; prefer [apkUrlFor]. */
-    const val APK_URL = "https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.0.0.apk"
+    /** Fallback permanent URL; prefer [apkUrlFor] for direct APK download. */
+    const val APK_URL = "https://github.com/pushpaready86-lgtm/robi-android/tree/main/releases"
 
     fun apkUrlFor(version: String): String =
         "https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v$version.apk"
