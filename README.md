@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.8.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.8.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.9.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.9.0.apk)
+
+## What's New in v3.9 (Auto Update Alerts, Unlock Auto-Arm & Custom Voice Lock)
+- **Auto-Update Notifications (`Updates.kt`):** Checks `pushpaready86-lgtm/robi-android/releases` every 12h & on unlock, posting a clickable *"Earth Alexa vX.Y.Z Update Ready!"* notification on every installed phone.
+- **Auto-Activate on Phone Unlock (`AgentService.kt`):** Registers `ACTION_USER_PRESENT` so once enabled, `"Hey Rockey"` (or any user's custom wake word) re-arms immediately on unlock/boot without opening the app.
+- **Custom Wake Word VoicePrint Gate (`WakeWord.kt`):** Enforces the 0.9s on-device `VoicePrint` check on custom wake words too, rejecting other voices and re-arming automatically.
 
 ## What's New in v3.8 (Banking/UPI Shield & Self-Improving Memory)
 - **Banking / UPI / Password App Shield (`SensitiveApps.kt`):** Automatically blocks cloud screenshots (both Turn-based and Gemini Live) when PhonePe, GPay, Paytm, BHIM, CRED, major Indian banks (SBI, HDFC, ICICI, Axis, Kotak, etc.), password managers, or 2FA authenticators are open.

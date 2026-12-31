@@ -17,8 +17,8 @@ android {
         applicationId = "com.rockey.earthalexa"
         minSdk = 30
         targetSdk = 36
-        versionCode = 39
-        versionName = "3.8.0"
+        versionCode = 40
+        versionName = "3.9.0"
         // Phones only. The x86 libraries are for emulators and added more than 110 MB.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         buildConfigField("String", "SEED_GEMINI_KEY", "\"${localStr("phonedive.gemini.key")}\"")

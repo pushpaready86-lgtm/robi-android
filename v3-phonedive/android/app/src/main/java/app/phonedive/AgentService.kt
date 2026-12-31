@@ -147,6 +147,11 @@ class AgentService : AccessibilityService(), Voice.Listener {
         if (BuildConfig.DEBUG) {
             registerReceiver(debug, IntentFilter(DEBUG_ACTION), "android.permission.DUMP", null, Context.RECEIVER_EXPORTED)
         }
+        runCatching {
+            val unlockFilter = IntentFilter(Intent.ACTION_USER_PRESENT)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlockReceiver, unlockFilter, Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(unlockReceiver, unlockFilter)
+        }
         TileService.requestListeningState(this, ComponentName(this, StartTile::class.java))
         L.i(TAG, "PhoneDive 10x service connected")
         // The setup sent the user to the Accessibility settings. Bring PhoneDive back for the next step.
@@ -167,6 +172,19 @@ class AgentService : AccessibilityService(), Voice.Listener {
             prefs.resumeUntil = 0
             L.i(TAG, "auto-resuming session after system Settings pause")
             startSession(listenNow = false)
+        } else if (prefs.micMode == "wake") {
+            armWakeIfEnabled()
+        }
+        scope.launch { Updates.checkAndNotify(applicationContext, prefs) }
+    }
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_USER_PRESENT) return
+            if (!::prefs.isInitialized) return
+            L.i(TAG, "Phone unlocked -> auto-arming Earth Alexa (micMode=${prefs.micMode})")
+            if (prefs.micMode == "wake") armWakeIfEnabled()
+            scope.launch { Updates.checkAndNotify(applicationContext, prefs) }
         }
     }
 
@@ -305,6 +323,7 @@ class AgentService : AccessibilityService(), Voice.Listener {
         instance = null
         onStateChanged?.invoke()
         if (BuildConfig.DEBUG) runCatching { unregisterReceiver(debug) }
+        runCatching { unregisterReceiver(unlockReceiver) }
         if (::agent.isInitialized) {
             if (sessionOn) {
                 prefs.resumeUntil = System.currentTimeMillis() + RESUME_WINDOW_MS
