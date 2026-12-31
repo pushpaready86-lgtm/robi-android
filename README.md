@@ -3,7 +3,13 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.2.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.2.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.3.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.3.0.apk)
+
+## What's New in v3.3 (Auto-Send, Telugu Yes/No & VoicePrint UI)
+- **No More Repeated Yes/No Popup:** `yoloMode` defaults to `true` (toggleable in Settings) so messages & commands execute directly without confirmation loops.
+- **Telugu Yes/No Voice Words (`Words.kt`):** Added `avunu`, `sare`, `pampu`, `vaddu`, `అవును`, `సరే`, `పంపు`, `వద్దు`.
+- **WhatsApp Auto-Send (<1s):** `DirectActions.kt` automatically taps WhatsApp's Send button via Accessibility once the pre-filled chat opens.
+- **My Voice Only Training UI:** Settings now includes **Train My Voice (3x)**, **ON/OFF toggle**, and **Clear** wired to `VoicePrint.kt`.
 
 ## What's New in v3.2 (Direct Call/SMS, FastPath & Cursor-Only)
 - **0ms Direct Call, SMS & WhatsApp (`DirectActions.kt`):** Added `READ_CONTACTS`, `CALL_PHONE`, and `SEND_SMS` for instant Telugu/Tanglish/English calling and messaging.

@@ -21,9 +21,11 @@ object Words {
     fun isStop(text: String) = norm(text) in stop
 
     private val yes = setOf("yes", "yeah", "yep", "yup", "ok", "okay", "sure", "do it", "go", "go ahead", "confirm",
-        "approve", "install", "send", "send it", "اه", "ايوه", "ايوا", "نعم", "اكيد", "تمام", "ماشي", "يلا", "موافق",
+        "approve", "install", "send", "send it", "avunu", "avnu", "sare", "pampu", "ha", "haa", "అవును", "సరే", "పంపు", "హా",
+        "اه", "ايوه", "ايوا", "نعم", "اكيد", "تمام", "ماشي", "يلا", "موافق",
         "ابعث", "ابعت", "ارسل", "اوكي", "طبعا", "ثبت", "ثبتها", "نزل", "نزلها")
     private val no = setOf("no", "nope", "don't", "dont", "cancel", "stop", "abort", "skip", "nevermind", "never mind",
+        "vaddu", "vaddhu", "oddu", "aapu", "వద్దు", "ఆపు", "వద్దండి",
         "لا", "لاء", "بلاش", "الغي", "الغاء", "كنسل", "الغيها", "كنسلها", "وقف", "اترك", "اتركها")
 
     /** true, false, or null when the reply is neither (e.g. a new question or instruction). */
@@ -40,6 +42,7 @@ object Words {
     private val strictYes = setOf(
         "yes", "yeah", "yep", "ok", "okay", "sure", "confirm", "go ahead", "do it",
         "yes please", "send", "send it", "delete", "delete it", "proceed",
+        "avunu", "avnu", "sare", "pampu", "ha", "haa", "అవును", "సరే", "పంపు", "హా",
         "نعم", "اه", "ايوه", "ايوا", "اكيد", "تمام", "ماشي", "موافق", "اوكي", "يلا",
         "نعم نعم", "اه اه", "ابعث", "ابعت", "ابعثها", "ابعتها", "ارسل", "ارسلها",
         "احذف", "احذفها", "امسح", "امسحها", "حذف", "ارسال", "كمل"

@@ -503,6 +503,93 @@ class MainActivity : Activity() {
         wakeWordBox.addView(mutedText(getString(R.string.hint_custom_wake_word_desc)), lp(bottom = 12))
         voiceCard.addView(wakeWordBox)
 
+        // On-device "My Voice Only" VoicePrint training UI
+        voiceCard.addView(switchRow("Only my voice (VoicePrint lock)", prefs.voicePrintEnabled) { on ->
+            if (on && VoicePrint.decode(prefs.voicePrintVec) == null) {
+                Toast.makeText(this@MainActivity, "First tap 'Train My Voice' below", Toast.LENGTH_SHORT).show()
+                prefs.voicePrintEnabled = false
+            } else {
+                prefs.voicePrintEnabled = on
+            }
+            refresh()
+        }, lp(bottom = 6))
+        val vpRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val trainBtn = TextView(this).apply {
+            text = if (VoicePrint.decode(prefs.voicePrintVec) != null) "Re-train My Voice (3x)" else "Train My Voice (3x)"
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(accentBlue)
+            setPadding(dp(12f), dp(9f), dp(12f), dp(9f))
+            background = rounded(bgField, 12f, strokeSubtle)
+            setOnClickListener {
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    Toast.makeText(this@MainActivity, "Allow Microphone permission first", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                Toast.makeText(this@MainActivity, "Speak '${prefs.effectiveWakeWord}' 3 times (5 sec)…", Toast.LENGTH_LONG).show()
+                Thread {
+                    val sampleRate = 16000
+                    val minBuf = android.media.AudioRecord.getMinBufferSize(
+                        sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(sampleRate)
+                    val rec = runCatching {
+                        android.media.AudioRecord(
+                            android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                            sampleRate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, minBuf
+                        )
+                    }.getOrNull()
+                    if (rec == null) {
+                        runOnUiThread { Toast.makeText(this@MainActivity, "Mic busy — stop session first", Toast.LENGTH_SHORT).show() }
+                        return@Thread
+                    }
+                    val samples = mutableListOf<FloatArray>()
+                    runCatching {
+                        rec.startRecording()
+                        repeat(3) {
+                            val buf = ShortArray(sampleRate * 3 / 2)
+                            var readTotal = 0
+                            while (readTotal < buf.size) {
+                                val r = rec.read(buf, readTotal, buf.size - readTotal)
+                                if (r <= 0) break
+                                readTotal += r
+                            }
+                            VoicePrint.extractEmbedding(buf, readTotal)?.let { samples += it }
+                        }
+                        rec.stop()
+                    }
+                    runCatching { rec.release() }
+                    val avg = VoicePrint.averageEmbeddings(samples)
+                    runOnUiThread {
+                        if (avg != null) {
+                            prefs.voicePrintVec = VoicePrint.encode(avg)
+                            prefs.voicePrintEnabled = true
+                            Toast.makeText(this@MainActivity, "Voice saved! (${samples.size}/3 samples)", Toast.LENGTH_SHORT).show()
+                            refresh()
+                        } else {
+                            Toast.makeText(this@MainActivity, "Voice too quiet — try speaking louder", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }.start()
+            }
+        }
+        val clearVpBtn = TextView(this).apply {
+            text = "Clear"
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(textMuted)
+            setPadding(dp(10f), dp(9f), dp(10f), dp(9f))
+            background = rounded(bgField, 12f, strokeSubtle)
+            setOnClickListener {
+                prefs.voicePrintVec = ""
+                prefs.voicePrintEnabled = false
+                Toast.makeText(this@MainActivity, "VoicePrint cleared", Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+        vpRow.addView(trainBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6f) })
+        vpRow.addView(clearVpBtn)
+        voiceCard.addView(vpRow, lp(bottom = 12))
+
         voiceCard.addView(rowLabel(getString(R.string.busy_label)), lp(bottom = 6))
         busyBar = segmentedContainer()
         voiceCard.addView(busyBar, lp(bottom = 6))

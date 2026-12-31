@@ -107,7 +107,34 @@ object DirectActions {
         if (digits.length == 10) digits = "91$digits" // India default country code when omitted
         if (digits.length < 7) return null
         val out = Teleport.whatsappNumber(ctx, digits, body)
-        return if (out.ok) "WhatsApp opened for $name: \"$body\"" else null
+        if (!out.ok) return null
+        if (body.isNotBlank()) scheduleWhatsAppAutoSend()
+        return "WhatsApp sending to $name: \"$body\""
+    }
+
+    /** Automatically taps WhatsApp's Send button via AccessibilityService once the chat opens. */
+    private fun scheduleWhatsAppAutoSend() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val delays = longArrayOf(650L, 1200L, 1800L)
+        for (d in delays) {
+            h.postDelayed({
+                val svc = AgentService.instance ?: return@postDelayed
+                val root = svc.rootInActiveWindow ?: return@postDelayed
+                if (root.packageName?.toString() != "com.whatsapp") return@postDelayed
+                val byId = root.findAccessibilityNodeInfosByViewId("com.whatsapp:id/send").orEmpty()
+                val target = byId.firstOrNull { it.isClickable } ?: findByDesc(root, "Send")
+                target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            }, d)
+        }
+    }
+
+    private fun findByDesc(node: android.view.accessibility.AccessibilityNodeInfo, desc: String): android.view.accessibility.AccessibilityNodeInfo? {
+        if (node.contentDescription?.toString()?.equals(desc, ignoreCase = true) == true && node.isClickable) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            findByDesc(child, desc)?.let { return it }
+        }
+        return null
     }
 
     /** Resolves a phone number or fuzzy contact name (English or Telugu script). */
