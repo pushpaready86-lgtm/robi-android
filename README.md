@@ -3,7 +3,14 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.1.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.1.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.2.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.2.0.apk)
+
+## What's New in v3.2 (Direct Call/SMS, FastPath & Cursor-Only)
+- **0ms Direct Call, SMS & WhatsApp (`DirectActions.kt`):** Added `READ_CONTACTS`, `CALL_PHONE`, and `SEND_SMS` for instant Telugu/Tanglish/English calling and messaging.
+- **SpaceJump `FastPath.kt`:** Instant 0ms Telugu suffix commands (`"YouTube lo paatalu search cheyyi"`, `"Instagram open cheyyi"`).
+- **Cursor-Only Mode:** Pill & speech bubble hidden by default (`outputDisplay = NOTIFICATION`, `cursorOnlyMode = true`) so only the single clean pointer appears on screen.
+- **Auto Language (`Telugu + English`):** Kept default `languageMode = "auto"` so both work seamlessly.
+- **On-Device Voiceprint Engine (`VoicePrint.kt`):** Added offline 18-dim Goertzel acoustic speaker similarity filter module.
 
 ## What's New in v3.1 (Speed & Telugu Upgrade)
 - **Faster Voice Response:** End-of-speech pause reduced from `800 ms` → `450 ms`, wake trigger delay `140 ms` → `50 ms`, restart delay `250 ms` → `120 ms`.

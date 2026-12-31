@@ -363,12 +363,49 @@ class Agent(private val svc: AgentService) {
             return
         }
 
+        // 1b. Zero-LLM 0ms Direct Call, SMS & WhatsApp (English, Tanglish & Telugu).
+        DirectActions.tryHandle(svc, trimmed)?.let { msg ->
+            log("direct action in 0ms: $msg")
+            showLocalAnswer(msg)
+            conversation.record(ConversationTurn(trimmed, msg, "direct_action"))
+            return
+        }
+
         // 2. Zero-LLM 0.1s OS shortcuts ("back", "scroll down", "open WhatsApp").
         Instant.match(trimmed, lastScroll, svc.apps)?.let { lines ->
             runInstant(lines)
             // "Back" and "scroll" are not worth a place in the memory. An opened app is: the next request can refer to it.
             if (lines.any { it.startsWith("open") }) conversation.record(ConversationTurn(trimmed, "", lines.joinToString("; ")))
             return
+        }
+
+        // 2b. SpaceJump FastPath (0ms Telugu/English suffix open & search, e.g. "YouTube lo paatalu search cheyyi").
+        FastPath.parse(trimmed)?.let { ask ->
+            when (ask) {
+                is FastPath.Ask.Open -> {
+                    if (svc.apps.find(ask.app) != null) {
+                        val line = "open ${Observation.quote(ask.app)}"
+                        runInstant(listOf(line))
+                        conversation.record(ConversationTurn(trimmed, "", line))
+                        return
+                    }
+                }
+                is FastPath.Ask.Search -> {
+                    val appKey = Telugu.skeleton(ask.app)
+                    val out = when (appKey) {
+                        Telugu.skeleton("youtube") -> Teleport.youtubeSearch(svc, ask.query)
+                        Telugu.skeleton("maps"), Telugu.skeleton("google maps") -> Teleport.mapsSearch(svc, ask.query)
+                        Telugu.skeleton("play store") -> Teleport.playStoreSearch(svc, ask.query)
+                        else -> null
+                    }
+                    if (out != null && out.ok) {
+                        log("fastpath search in 0ms: ${out.note}")
+                        showLocalAnswer(out.note)
+                        conversation.record(ConversationTurn(trimmed, out.note, "fastpath_search"))
+                        return
+                    }
+                }
+            }
         }
 
         // 3. Zero-LLM 0.2s Intent Teleportation (Maps, YouTube, Play Store, 19 Settings, Timers).

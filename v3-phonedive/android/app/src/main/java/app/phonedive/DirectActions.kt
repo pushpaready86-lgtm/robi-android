@@ -1,0 +1,159 @@
+package app.phonedive
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.ContactsContract
+import android.telephony.SmsManager
+
+/**
+ * 0ms direct phone call, SMS, and WhatsApp actions for English, Tanglish, and Telugu commands.
+ * Avoids multi-second LLM round-trips when the user asks to call or message a contact/number.
+ */
+object DirectActions {
+    private val callEnRx = Regex("""^(?:call|dial|phone|ring)\s+(.+)$""", RegexOption.IGNORE_CASE)
+    private val callTeRx = Regex("""^(.+?)\s*(?:ki|ku|కి|కు)?\s*(?:call|phone|kal|కాల్|ఫోన్)\s*(?:chey|cheyyi|cheyandi|chai|chei|chye|కొట్టు|చెయ్యి|చేయి|చేయండి)?$""", RegexOption.IGNORE_CASE)
+
+    private val waEnRx = Regex("""^(?:whatsapp|wp)\s+(?:to\s+)?(\S+)\s+(.+)$""", RegexOption.IGNORE_CASE)
+    private val waTeRx = Regex("""^(.+?)\s*(?:ki|ku|కి|కు)\s+whatsapp\s+(?:lo|లో)?\s*(.+?)\s*(?:send|message|msg|pampu|pampandi|pampi|పంపు|పంపండి)$""", RegexOption.IGNORE_CASE)
+
+    private val smsEnRx = Regex("""^(?:send\s+)?(?:sms|text|message|msg)\s+(?:to\s+)?(\S+)\s+(.+)$""", RegexOption.IGNORE_CASE)
+    private val smsTeRx = Regex("""^(.+?)\s*(?:ki|ku|కి|కు)\s+(.+?)\s+(?:ani\s+)?(?:sms|message|msg|మెసేజ్)\s*(?:send|pampu|pampandi|pampi|పంపు|పంపండి)$""", RegexOption.IGNORE_CASE)
+
+    fun tryHandle(ctx: Context, raw: String): String? {
+        val text = raw.trim()
+        if (text.length < 3) return null
+
+        // 1. WhatsApp direct message
+        waEnRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            return sendWhatsApp(ctx, target, body)
+        }
+        waTeRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            return sendWhatsApp(ctx, target, body)
+        }
+
+        // 2. SMS direct message
+        smsEnRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            return sendSms(ctx, target, body)
+        }
+        smsTeRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            val body = m.groupValues[2].trim()
+            return sendSms(ctx, target, body)
+        }
+
+        // 3. Direct Call
+        callEnRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty() && !target.contains(" on ", ignoreCase = true)) {
+                return placeCall(ctx, target)
+            }
+        }
+        callTeRx.matchEntire(text)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.isNotEmpty() && target.split(Regex("\\s+")).size <= 3) {
+                return placeCall(ctx, target)
+            }
+        }
+
+        return null
+    }
+
+    private fun placeCall(ctx: Context, target: String): String? {
+        val (name, number) = resolveContact(ctx, target) ?: return null
+        val clean = number.filter { it.isDigit() || it == '+' }
+        if (clean.length < 3) return null
+
+        val hasCallPerm = ctx.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        val action = if (hasCallPerm) Intent.ACTION_CALL else Intent.ACTION_DIAL
+        val intent = Intent(action, Uri.parse("tel:$clean")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val ok = runCatching { ctx.startActivity(intent); true }.getOrDefault(false)
+        if (!ok) return null
+        return if (hasCallPerm) "Calling $name ($clean)..." else "Opened dialer for $name ($clean)"
+    }
+
+    private fun sendSms(ctx: Context, target: String, body: String): String? {
+        if (body.isBlank()) return null
+        val (name, number) = resolveContact(ctx, target) ?: return null
+        val clean = number.filter { it.isDigit() || it == '+' }
+        if (clean.length < 3) return null
+
+        val hasSmsPerm = ctx.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+        if (hasSmsPerm) {
+            val sent = runCatching {
+                val mgr = ctx.getSystemService(SmsManager::class.java) ?: @Suppress("DEPRECATION") SmsManager.getDefault()
+                val parts = mgr.divideMessage(body)
+                if (parts.size > 1) mgr.sendMultipartTextMessage(clean, null, parts, null, null)
+                else mgr.sendTextMessage(clean, null, body, null, null)
+                true
+            }.getOrDefault(false)
+            if (sent) return "SMS sent to $name: \"$body\""
+        }
+        val out = Teleport.smsDraft(ctx, clean, body)
+        return if (out.ok) "Opened SMS to $name: \"$body\"" else null
+    }
+
+    private fun sendWhatsApp(ctx: Context, target: String, body: String): String? {
+        val (name, number) = resolveContact(ctx, target) ?: return null
+        var digits = number.filter { it.isDigit() }
+        if (digits.length == 10) digits = "91$digits" // India default country code when omitted
+        if (digits.length < 7) return null
+        val out = Teleport.whatsappNumber(ctx, digits, body)
+        return if (out.ok) "WhatsApp opened for $name: \"$body\"" else null
+    }
+
+    /** Resolves a phone number or fuzzy contact name (English or Telugu script). */
+    fun resolveContact(ctx: Context, rawTarget: String): Pair<String, String>? {
+        val cleaned = rawTarget.trim()
+        val onlyDigits = cleaned.filter { it.isDigit() || it == '+' }
+        if (onlyDigits.count { it.isDigit() } >= 7 && cleaned.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }) {
+            return onlyDigits to onlyDigits
+        }
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        val queryLatin = if (Telugu.has(cleaned)) Telugu.toLatin(cleaned).lowercase().trim() else cleaned.lowercase()
+        val querySkel = Telugu.skeleton(cleaned)
+        var best: Triple<Int, String, String>? = null // score, name, number
+
+        runCatching {
+            ctx.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ),
+                null, null, null
+            )?.use { c ->
+                val nameIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                val numIdx = c.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (c.moveToNext()) {
+                    val display = c.getString(nameIdx)?.trim().orEmpty()
+                    val num = c.getString(numIdx)?.trim().orEmpty()
+                    if (display.isEmpty() || num.isEmpty()) continue
+                    val dLower = display.lowercase()
+                    val dSkel = Telugu.skeleton(display)
+                    val score = when {
+                        dLower == cleaned.lowercase() || dLower == queryLatin -> 0
+                        dLower.startsWith(queryLatin) -> 1
+                        dLower.contains(queryLatin) || queryLatin.contains(dLower) -> 2
+                        querySkel.length >= 3 && dSkel == querySkel -> 3
+                        else -> continue
+                    }
+                    if (best == null || score < best!!.first) {
+                        best = Triple(score, display, num)
+                    }
+                }
+            }
+        }
+        return best?.let { it.second to it.third }
+    }
+}

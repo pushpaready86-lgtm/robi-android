@@ -133,6 +133,7 @@ class Overlay(private val svc: AgentService) {
             title = "PhoneDive pill"
         }
         wm.addView(pill, pillParams)
+        if (Prefs(svc).cursorOnlyMode) pill.visibility = View.GONE
     }
 
     fun hide() {
@@ -652,7 +653,7 @@ class Overlay(private val svc: AgentService) {
         delay(34)
         try { return block() } finally {
             canvasView.visibility = View.VISIBLE
-            pill.visibility = View.VISIBLE
+            pill.visibility = if (Prefs(svc).cursorOnlyMode) View.GONE else View.VISIBLE
         }
     }
 

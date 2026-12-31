@@ -143,8 +143,13 @@ class Prefs(context: Context) {
     var muteAiVoice: Boolean get() = bool("mute_ai_voice", false); set(v) = put("mute_ai_voice", v)
     /** How assistant answers are displayed: "bubble" (default) | "notification" | "both" | "none". */
     var outputDisplay: String
-        get() = OutputDisplay.normalize(sp.getString("output_display", OutputDisplay.BUBBLE))
+        get() = OutputDisplay.normalize(sp.getString("output_display", OutputDisplay.NOTIFICATION))
         set(v) = put("output_display", OutputDisplay.normalize(v))
+    /** Cursor-only overlay mode: hides the floating pill so only the single clean pointer appears on screen. */
+    var cursorOnlyMode: Boolean get() = bool("cursor_only_mode", true); set(v) = put("cursor_only_mode", v)
+    /** Optional on-device acoustic voiceprint speaker gate ("only my voice"). */
+    var voicePrintEnabled: Boolean get() = bool("voiceprint_enabled", false); set(v) = put("voiceprint_enabled", v)
+    var voicePrintVec: String get() = str("voiceprint_vec", ""); set(v) = put("voiceprint_vec", v)
     /** Experimental: persist short-term conversation context locally for 24 hours across sessions (default OFF). */
     var memory24hEnabled: Boolean get() = bool("memory_24h_enabled", false); set(v) = put("memory_24h_enabled", v)
 
