@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.9.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.9.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.0.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.0.0.apk)
+
+## What's New in v4.0 (New Cursor Logo, Moving Pointer & Even Faster Live)
+- **Original Upgraded Cursor Logo:** Brand-new copyright-safe obsidian-black rounded pointer arrow with crisp white outline & electric cyan Earth glow across all app launcher icons (`mipmap-*`).
+- **New Moving Cursor (`ic_cursor_glider.png`):** Replaced the rocket/paper-plane glider with the sleek 256×256 transparent glowing cursor gliding across the screen.
+- **Even Faster Understanding & Listening:** Lowered Live screen frames (`768px Q75` → `640px Q60`, ~40% faster upload), `pauseMs` default (`450 → 320 ms`), `prefixPaddingMs` (`150 → 100 ms`), and `silenceMs` floor (`300 → 250 ms`).
 
 ## What's New in v3.9 (Auto Update Alerts, Unlock Auto-Arm & Custom Voice Lock)
 - **Auto-Update Notifications (`Updates.kt`):** Checks `pushpaready86-lgtm/robi-android/releases` every 12h & on unlock, posting a clickable *"Earth Alexa vX.Y.Z Update Ready!"* notification on every installed phone.
