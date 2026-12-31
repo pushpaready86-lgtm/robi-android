@@ -224,6 +224,10 @@ class GeminiLiveClient(
         if (!setupReady || closed) return@withContext 0
         val sourceSocket = sockId
         val obs = snapshot ?: svc.screen.tree()
+        if (svc.prefs.sensitiveShieldEnabled && SensitiveApps.isSensitive(obs.pkg)) {
+            L.i(TAG, "Sensitive app shield active (${obs.pkg}): Live frame blocked")
+            return@withContext 0
+        }
         if (!force && obs.fingerprint == lastFrameFingerprint) return@withContext 0
         lastFrameAt = SystemClock.uptimeMillis()
         val b64 = svc.screen.captureClean(maxDim = 768, quality = 75, somFor = if (svc.prefs.setOfMarks && snapshot != null) obs else null)

@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.7.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.7.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v3.8.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v3.8.0.apk)
+
+## What's New in v3.8 (Banking/UPI Shield & Self-Improving Memory)
+- **Banking / UPI / Password App Shield (`SensitiveApps.kt`):** Automatically blocks cloud screenshots (both Turn-based and Gemini Live) when PhonePe, GPay, Paytm, BHIM, CRED, major Indian banks (SBI, HDFC, ICICI, Axis, Kotak, etc.), password managers, or 2FA authenticators are open.
+- **Persistent 24h Memory (Default ON):** Conversation context persists locally across sessions on-device (`Prefs.memory24hEnabled = true`).
+- **Auto-Learn From Mistakes (`Memory.recordMistake()`):** When an action gets stuck or fails in an app, Earth Alexa saves a compact local `"Avoid: ..."` lesson in `app_notes.json` and feeds it automatically on future turns in that app.
 
 ## What's New in v3.7 (Gemini Live 4 Default & Ultra-Fast VAD)
 - **Default `gemini-4-live`:** Switched default Live model from slower `gemini-live-1` to faster **`gemini-4-live`** (`Prefs.kt`).

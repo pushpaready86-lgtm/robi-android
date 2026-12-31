@@ -214,4 +214,17 @@ class Memory(context: Context) {
         appNotes[appName.lowercase()]?.let { if (it !in parts) parts += it }
         return parts.takeIf { it.isNotEmpty() }?.joinToString("\n")
     }
+
+    /** Automatically saves a compact local lesson when an action fails or gets stuck in an app. */
+    @Synchronized fun recordMistake(pkg: String, appName: String, lesson: String) {
+        val key = pkg.trim().lowercase().ifEmpty { appName.trim().lowercase() }
+        val clean = lesson.trim().take(120)
+        if (key.isEmpty() || clean.isEmpty()) return
+        val existing = appNotes[key].orEmpty()
+        if (existing.contains(clean, ignoreCase = true)) return
+        val line = "Avoid: $clean"
+        val updated = if (existing.isBlank()) line else "$existing\n$line"
+        appNotes[key] = updated.takeLast(400)
+        saveNotes()
+    }
 }

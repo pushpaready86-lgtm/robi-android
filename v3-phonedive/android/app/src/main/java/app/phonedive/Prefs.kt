@@ -152,8 +152,10 @@ class Prefs(context: Context) {
     /** Optional on-device acoustic voiceprint speaker gate ("only my voice"). */
     var voicePrintEnabled: Boolean get() = bool("voiceprint_enabled", false); set(v) = put("voiceprint_enabled", v)
     var voicePrintVec: String get() = str("voiceprint_vec", ""); set(v) = put("voiceprint_vec", v)
-    /** Experimental: persist short-term conversation context locally for 24 hours across sessions (default OFF). */
-    var memory24hEnabled: Boolean get() = bool("memory_24h_enabled", false); set(v) = put("memory_24h_enabled", v)
+    /** Banking / UPI / Password App Shield: blocks cloud screenshots automatically when sensitive apps are open. */
+    var sensitiveShieldEnabled: Boolean get() = bool("sensitive_shield_enabled", true); set(v) = put("sensitive_shield_enabled", v)
+    /** Persist short-term conversation context locally for 24 hours across sessions so Earth Alexa remembers & learns. */
+    var memory24hEnabled: Boolean get() = bool("memory_24h_enabled", true); set(v) = put("memory_24h_enabled", v)
 
     // ---- Vision & Capabilities ----
     /** auto (smart 960px + SoM when tree is sparse/stuck), always, or never. */

@@ -998,9 +998,13 @@ class Agent(private val svc: AgentService) {
                 Prompt.drawing(task.text) || (n == 1 && Prompt.visual(task.text))
         }
         if (wantImage) {
-            val useSom = prefs.setOfMarks && (obs.labelled < 8 || (task?.stuck ?: 0) > 0)
-            obs.image = svc.screen.captureClean(maxDim = 720, quality = 65, somFor = if (useSom) obs else null)
-            obs.somAnnotated = useSom && obs.image != null
+            if (prefs.sensitiveShieldEnabled && SensitiveApps.isSensitive(obs.pkg)) {
+                log("sensitive app shield active (${obs.pkg}): screenshot blocked")
+            } else {
+                val useSom = prefs.setOfMarks && (obs.labelled < 8 || (task?.stuck ?: 0) > 0)
+                obs.image = svc.screen.captureClean(maxDim = 720, quality = 65, somFor = if (useSom) obs else null)
+                obs.somAnnotated = useSom && obs.image != null
+            }
         }
         return obs
     }
@@ -1019,6 +1023,11 @@ class Agent(private val svc: AgentService) {
         if (obs == null) obs = look(task, n)
         task.lookNext = false
         if (obs.app.isNotBlank()) task.lastApp = obs.app
+        if (task.stuck > 0) {
+            task.log.lastOrNull()?.let { lastErr ->
+                svc.memory.recordMistake(obs.pkg, obs.app, lastErr)
+            }
+        }
         val appNote = svc.memory.noteFor(obs.pkg, obs.app)
         val useThinking = AdaptiveThinking.shouldThink(
             mode = prefs.thinkingMode,
