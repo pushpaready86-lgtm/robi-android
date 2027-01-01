@@ -157,6 +157,23 @@ object DirectActions {
                 return Teleport.openSettings(ctx, "sound").note
             low in setOf("accessibility settings", "open accessibility") ->
                 return Teleport.openSettings(ctx, "accessibility").note
+            // 0ms Offline Default Apps (works with zero internet & zero API quota)
+            low in setOf("open camera", "camera open chey", "camera open cheyyi", "కెమెరా ఓపెన్ చెయ్యి", "కెమెరా") ->
+                return Teleport.openDefaultApp(ctx, "camera").note
+            low in setOf("open calculator", "calculator open chey", "calculator open cheyyi", "కాలిక్యులేటర్") ->
+                return Teleport.openDefaultApp(ctx, "calculator").note
+            low in setOf("open calendar", "calendar open chey", "calendar open cheyyi", "క్యాలెండర్") ->
+                return Teleport.openDefaultApp(ctx, "calendar").note
+            low in setOf("open contacts", "contacts open chey", "contacts open cheyyi", "కాంటాక్ట్స్") ->
+                return Teleport.openDefaultApp(ctx, "contacts").note
+            low in setOf("open files", "file manager", "files open chey", "ఫైల్స్") ->
+                return Teleport.openDefaultApp(ctx, "files").note
+            low in setOf("open gallery", "open photos", "gallery open chey", "గ్యాలరీ") ->
+                return Teleport.openDefaultApp(ctx, "gallery").note
+            low in setOf("open music", "play music", "music open chey", "మ్యూజిక్") ->
+                return Teleport.openDefaultApp(ctx, "music").note
+            low in setOf("open email", "open mail", "email open chey", "ఈమెయిల్") ->
+                return Teleport.openDefaultApp(ctx, "email").note
         }
 
         // Quick Google / Maps Navigation shortcuts (0ms)

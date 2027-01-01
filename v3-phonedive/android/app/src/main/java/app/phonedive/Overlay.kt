@@ -1285,10 +1285,10 @@ class Overlay(private val svc: AgentService) {
         const val PILL_H = 44f
         const val ANIM_MS = 240L
         const val MIN_DWELL_MS = 280L
-        const val CURSOR_W_DP = 40f
-        const val CURSOR_ASPECT = 228f / 256f
-        const val CURSOR_TIP_X = 0.0436f
-        const val CURSOR_TIP_Y = 0.0489f
+        const val CURSOR_W_DP = 36f
+        const val CURSOR_ASPECT = 1.0f
+        const val CURSOR_TIP_X = 0.112f
+        const val CURSOR_TIP_Y = 0.093f
         const val CURSOR_IDLE_MS = 4500L
         const val CHANNEL_REPLIES = "replies"
         const val REPLY_NOTIF_ID = 42

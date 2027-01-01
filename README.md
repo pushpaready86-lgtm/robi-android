@@ -3,7 +3,13 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.4.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.4.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.5.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.5.0.apk)
+
+## What's New in v4.5 (Cursor Shape Fix, Earth Alexa Rebrand & Offline Shortcuts)
+- **Fixed Cursor Shape & Tip Alignment (`Overlay.kt`, `ic_cursor_glider.png`):** Fixed `CURSOR_ASPECT` from squashed `228/256` to true `1:1` (`1.0f`), aligned exact pointer tip `(0.112, 0.093)`, and regenerated a balanced symmetric 8× supersampled cursor PNG (`2048 → 256`) with crisp edges and cyan glow.
+- **Full User-Facing Rebrand (`strings.xml`):** Replaced 21 remaining user-facing `"PhoneDive"` labels with **`"Earth Alexa"`** while keeping the required GNU GPLv3 Section 7(b) attribution intact in About & license screens.
+- **More 0ms Offline Shortcuts (`DirectActions.kt`):** Added instant local default-app shortcuts for **Camera**, **Calculator**, **Calendar**, **Contacts**, **Files**, **Gallery**, **Music**, and **Email** in English, Tanglish, and Telugu — zero internet or AI wait required.
+- **Zero Changes to Working Core:** `GeminiLive.kt`, `WakeWord.kt`, `Voice.kt`, `Prefs.kt`, and `AgentService.kt` remain completely untouched so your current speed and stability stay identical.
 
 ## What's New in v4.4 (Zero-Disturbance 0ms Shortcuts & Regression Tests)
 - **More 0ms Local Shortcuts (`DirectActions.kt`):** Instant Settings pages (`"wifi settings"`, `"bluetooth open cheyyi"`, `"display settings"`, `"battery saver"`, `"storage settings"`, `"gps settings"`, `"sound settings"`, `"accessibility settings"`) plus `"google lo <query> search cheyyi"`, `"maps lo <place> chupinchu"`, and `"navigate to <place>"`.
