@@ -230,7 +230,7 @@ class GeminiLiveClient(
         }
         if (!force && obs.fingerprint == lastFrameFingerprint) return@withContext 0
         lastFrameAt = SystemClock.uptimeMillis()
-        val b64 = svc.screen.captureClean(maxDim = 640, quality = 60, somFor = if (svc.prefs.setOfMarks && snapshot != null) obs else null)
+        val b64 = svc.screen.captureClean(maxDim = 768, quality = 75, somFor = if (svc.prefs.setOfMarks && snapshot != null) obs else null)
         if (b64 != null && !closed && sourceSocket == sockId && svc.windowSerial == obs.windowSerial && (force || toolsRunning == 0)) {
             lastFrameFingerprint = obs.fingerprint
             send("{\"realtimeInput\":{\"video\":{\"mimeType\":\"image/jpeg\",\"data\":\"$b64\"}}}")
@@ -391,11 +391,11 @@ class GeminiLiveClient(
                     .put("required", JSONArray().put("source"))))
         ))
 
-        val silenceMs = svc.prefs.pauseMs.coerceIn(450, 1500)
+        val silenceMs = svc.prefs.pauseMs.coerceIn(300, 1500)
         val vad = JSONObject()
             .put("disabled", false)
-            .put("endOfSpeechSensitivity", "END_SENSITIVITY_LOW")
-            .put("prefixPaddingMs", 200)
+            .put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
+            .put("prefixPaddingMs", 150)
             .put("silenceDurationMs", silenceMs)
 
         val handle = resumptionHandle?.takeIf { SystemClock.uptimeMillis() - handleAt < HANDLE_MAX_AGE_MS }

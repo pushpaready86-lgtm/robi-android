@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.1.1.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.1.1.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.2.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.2.0.apk)
+
+## What's New in v4.2 (Fast v3.7 Tuning Restored + Zero Regressions)
+- **Sharp `768px Q75` Live Frames:** Restored sharp screenshots in `GeminiLive.kt` so text/buttons are read accurately on the first try without slow retries.
+- **Exact Fast v3.7 VAD:** Restored valid **`END_SENSITIVITY_HIGH`**, **`prefixPaddingMs = 150 ms`**, **`silenceMs` floor `300 ms`**, and **`pauseMs = 450 ms`** (`Prefs.kt`).
+- **All Features Kept Intact:** New glowing cursor logo & moving pointer, dynamic Update button URL (zero 404), auto-update notifications, Banking/UPI Shield, 24h auto-learn memory, 0ms calls/SMS/WhatsApp/torch/alarm, and Custom API provider.
 
 ## What's New in v4.1.1 (Gemini Live 1007 Hotfix)
 - **Fixed `1007 Invalid value` error:** Restored valid `END_SENSITIVITY_LOW` enum for `end_of_speech_sensitivity` in `GeminiLive.kt` (Gemini Live API only accepts `LOW` or `HIGH`, not `MEDIUM`).
