@@ -3,12 +3,15 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.1.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.1.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.1.1.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.1.1.apk)
+
+## What's New in v4.1.1 (Gemini Live 1007 Hotfix)
+- **Fixed `1007 Invalid value` error:** Restored valid `END_SENSITIVITY_LOW` enum for `end_of_speech_sensitivity` in `GeminiLive.kt` (Gemini Live API only accepts `LOW` or `HIGH`, not `MEDIUM`).
 
 ## What's New in v4.1 (WakeWord Mic Loop Fix & Stability)
 - **Fixed Mic ON/OFF Loop (`WakeWord.kt`):** Removed the post-trigger 0.9s `AudioRecord` hijack from custom wake words (`"Hey Rockey"`) that caused false rejections and endless restarts; triggers cleanly in `80 ms`.
 - **Fixed `ERROR_RECOGNIZER_BUSY` Flicker:** Restored safe `SpeechRecognizer` cooldowns (`450–550 ms` in `WakeWord.kt`, `350 ms` in `Voice.kt`).
-- **Balanced Fast Listening (`Prefs.kt`, `GeminiLive.kt`):** Restored `pauseMs = 550 ms`, `END_SENSITIVITY_MEDIUM`, and `prefixPaddingMs = 200 ms` so natural Telugu/English sentences never cut off mid-sentence.
+- **Balanced Fast Listening (`Prefs.kt`, `GeminiLive.kt`):** Restored `pauseMs = 550 ms` and `prefixPaddingMs = 200 ms` so natural Telugu/English sentences never cut off mid-sentence.
 - **Fixed Phone Unlock Auto-Start (`AgentService.kt`):** Properly starts the Wake session on `ACTION_USER_PRESENT` even when `sessionOn == false`.
 
 ## What's New in v4.0.1 (Update 404 Fix)
