@@ -52,7 +52,12 @@ object WakeWordMatcher {
         val wLatin = if (Telugu.has(wakePhrase)) normalize(Telugu.toLatin(wakePhrase)) else w
 
         val candidates = if (wLatin.contains("rockey") || wLatin.contains("rocky") || wLatin.contains("raaki") || wLatin.contains("raki")) {
-            listOf(w, "hey rockey", "hey rocky", "hey rockie", "hey rokey", "hey roki", "hey raaki", "rockey", "rocky", "rockie", "rokey", "roki", "raaki", "raakee", "raki", "రాకీ", "రాకి", "రాకె", "హే రాకీ", "హే రాకి")
+            listOf(
+                w, "hey rockey", "hey rocky", "hey rockie", "hey rokey", "hey roki", "hey raaki",
+                "hey raki", "hey racky", "hey rakhi", "hey rochi", "hey lucky",
+                "rockey", "rocky", "rockie", "rokey", "roki", "raaki", "raakee", "raki", "racky", "rakhi",
+                "రాకీ", "రాకి", "రాకె", "హే రాకీ", "హే రాకి", "హే రాకే",
+            )
         } else {
             listOf(w, wLatin).distinct()
         }
@@ -71,6 +76,13 @@ object WakeWordMatcher {
                         return true
                     }
                 }
+            }
+        }
+        // Final phonetic consonant skeleton fallback for slight ASR vowel drift
+        val wSkel = Telugu.skeleton(wLatin)
+        if (wSkel.length >= 3) {
+            for (token in hLatin.split(' ')) {
+                if (token.length >= 3 && Telugu.skeleton(token) == wSkel) return true
             }
         }
         return false

@@ -993,7 +993,7 @@ class Agent(private val svc: AgentService) {
         val wantImage = when (prefs.screenshots) {
             "always" -> true
             "never" -> false
-            else -> task == null || task.lookNext || task.stuck > 0 || obs.labelled < 6 ||
+            else -> task == null || task.lookNext || task.stuck > 0 || obs.labelled < 10 ||
                 Prompt.isVisualApp(obs.pkg, obs.app) ||
                 Prompt.drawing(task.text) || (n == 1 && Prompt.visual(task.text))
         }

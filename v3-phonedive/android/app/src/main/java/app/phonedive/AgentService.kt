@@ -225,23 +225,28 @@ class AgentService : AccessibilityService(), Voice.Listener {
         }
     }
 
-    /** Volume-Down Walkie-Talkie PTT (hold >220ms) & Double-Tap Emergency Stop (<380ms). */
+    /** Volume-Down shortcut: hold (>350ms) launches & listens even when idle; hold (>180ms) while active = PTT; double-tap = stop. */
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (!sessionOn || !prefs.volumePtt || event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.onKeyEvent(event)
+        if (!prefs.volumePtt || event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return super.onKeyEvent(event)
         val now = SystemClock.uptimeMillis()
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount == 0) {
-                    if (now - lastVolPressAt < 380 && (agent.busy || agent.waiting)) {
+                    if (sessionOn && now - lastVolPressAt < 380 && (agent.busy || agent.waiting)) {
                         lastVolPressAt = 0L
                         agent.stopTask(spoken = false)
                         return true
                     }
                     volDownAt = now
                     lastVolPressAt = now
-                } else if (!volPttActive && now - volDownAt > 200) {
+                } else if (!volPttActive && now - volDownAt > (if (sessionOn) 180 else 350)) {
                     volPttActive = true
-                    agent.pttDown()
+                    if (!sessionOn) {
+                        L.i(TAG, "Volume-Down shortcut -> launching Earth Alexa & listening")
+                        startSession(listenNow = true)
+                    } else {
+                        agent.pttDown()
+                    }
                     return true
                 }
                 if (volPttActive) return true
@@ -249,7 +254,7 @@ class AgentService : AccessibilityService(), Voice.Listener {
             KeyEvent.ACTION_UP -> {
                 if (volPttActive) {
                     volPttActive = false
-                    agent.pttUp()
+                    if (sessionOn) agent.pttUp()
                     return true
                 }
             }

@@ -3,7 +3,14 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.2.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.2.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.3.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.3.0.apk)
+
+## What's New in v4.3 (Volume Shortcut, Faster Calls/SMS & Smooth Cursor)
+- **Always-Ready Volume-Down Shortcut (`AgentService.kt`):** Hold Volume Down (`>350 ms`) to launch & start listening even when idle; hold (`>180 ms`) while active for PTT; double-tap to stop task.
+- **Faster Calls & Messaging (`DirectActions.kt`):** 60s in-memory contact cache (`0 ms` repeat lookups), exact-match early exit, punctuation stripping, **WhatsApp Business** support, and single-fire auto-send (`450 / 900 / 1400 ms`).
+- **Improved Wake-Word Detection (`WakeWordMatcher.kt`):** Expanded ASR mishearing variants plus Telugu consonant-skeleton fallback.
+- **Silky-Smooth Cursor Edges:** Re-rendered `ic_cursor_glider.png` with 8× supersampling (`2048 → 256`), rounded Bézier corners, anti-aliased white border, and feathered cyan glow.
+- **Lower Thinking Latency (Zero Regressions):** Turn-based mode skips screenshot uploads on rich text screens (`labelled >= 10` on non-visual apps) while keeping Gemini Live's `768px Q75`, `END_SENSITIVITY_HIGH`, and `450 ms` pause untouched.
 
 ## What's New in v4.2 (Fast v3.7 Tuning Restored + Zero Regressions)
 - **Sharp `768px Q75` Live Frames:** Restored sharp screenshots in `GeminiLive.kt` so text/buttons are read accurately on the first try without slow retries.

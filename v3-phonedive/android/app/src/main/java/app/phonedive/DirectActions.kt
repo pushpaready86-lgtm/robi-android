@@ -197,18 +197,23 @@ object DirectActions {
         return "WhatsApp sending to $name: \"$body\""
     }
 
-    /** Automatically taps WhatsApp's Send button via AccessibilityService once the chat opens. */
+    /** Automatically taps WhatsApp / WhatsApp Business Send button once via AccessibilityService. */
     private fun scheduleWhatsAppAutoSend() {
         val h = android.os.Handler(android.os.Looper.getMainLooper())
-        val delays = longArrayOf(650L, 1200L, 1800L)
+        val clicked = java.util.concurrent.atomic.AtomicBoolean(false)
+        val delays = longArrayOf(450L, 900L, 1400L)
         for (d in delays) {
             h.postDelayed({
+                if (clicked.get()) return@postDelayed
                 val svc = AgentService.instance ?: return@postDelayed
                 val root = svc.rootInActiveWindow ?: return@postDelayed
-                if (root.packageName?.toString() != "com.whatsapp") return@postDelayed
-                val byId = root.findAccessibilityNodeInfosByViewId("com.whatsapp:id/send").orEmpty()
+                val pkg = root.packageName?.toString().orEmpty()
+                if (pkg != "com.whatsapp" && pkg != "com.whatsapp.w4b") return@postDelayed
+                val byId = root.findAccessibilityNodeInfosByViewId("$pkg:id/send").orEmpty()
                 val target = byId.firstOrNull { it.isClickable } ?: findByDesc(root, "Send")
-                target?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                if (target != null && target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)) {
+                    clicked.set(true)
+                }
             }, d)
         }
     }
@@ -222,20 +227,13 @@ object DirectActions {
         return null
     }
 
-    /** Resolves a phone number or fuzzy contact name (English or Telugu script). */
-    fun resolveContact(ctx: Context, rawTarget: String): Pair<String, String>? {
-        val cleaned = rawTarget.trim()
-        val onlyDigits = cleaned.filter { it.isDigit() || it == '+' }
-        if (onlyDigits.count { it.isDigit() } >= 7 && cleaned.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }) {
-            return onlyDigits to onlyDigits
-        }
-        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        val queryLatin = if (Telugu.has(cleaned)) Telugu.toLatin(cleaned).lowercase().trim() else cleaned.lowercase()
-        val querySkel = Telugu.skeleton(cleaned)
-        var best: Triple<Int, String, String>? = null // score, name, number
+    @Volatile private var cachedContacts: List<Pair<String, String>> = emptyList()
+    @Volatile private var contactsLoadedAt = 0L
 
+    private fun loadContacts(ctx: Context): List<Pair<String, String>> {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (cachedContacts.isNotEmpty() && now - contactsLoadedAt < 60_000L) return cachedContacts
+        val list = ArrayList<Pair<String, String>>(128)
         runCatching {
             ctx.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
@@ -250,20 +248,44 @@ object DirectActions {
                 while (c.moveToNext()) {
                     val display = c.getString(nameIdx)?.trim().orEmpty()
                     val num = c.getString(numIdx)?.trim().orEmpty()
-                    if (display.isEmpty() || num.isEmpty()) continue
-                    val dLower = display.lowercase()
-                    val dSkel = Telugu.skeleton(display)
-                    val score = when {
-                        dLower == cleaned.lowercase() || dLower == queryLatin -> 0
-                        dLower.startsWith(queryLatin) -> 1
-                        dLower.contains(queryLatin) || queryLatin.contains(dLower) -> 2
-                        querySkel.length >= 3 && dSkel == querySkel -> 3
-                        else -> continue
-                    }
-                    if (best == null || score < best!!.first) {
-                        best = Triple(score, display, num)
-                    }
+                    if (display.isNotEmpty() && num.isNotEmpty()) list += display to num
                 }
+            }
+        }
+        if (list.isNotEmpty()) {
+            cachedContacts = list
+            contactsLoadedAt = now
+        }
+        return list
+    }
+
+    /** Resolves a phone number or fuzzy contact name (English or Telugu script) using a 60s memory cache. */
+    fun resolveContact(ctx: Context, rawTarget: String): Pair<String, String>? {
+        val cleaned = rawTarget.trim().trimEnd('.', ',', '!', '?')
+        val onlyDigits = cleaned.filter { it.isDigit() || it == '+' }
+        if (onlyDigits.count { it.isDigit() } >= 7 && cleaned.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }) {
+            return onlyDigits to onlyDigits
+        }
+        if (ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            return null
+        }
+        val queryLatin = if (Telugu.has(cleaned)) Telugu.toLatin(cleaned).lowercase().trim() else cleaned.lowercase()
+        val querySkel = Telugu.skeleton(cleaned)
+        var best: Triple<Int, String, String>? = null // score, name, number
+
+        for ((display, num) in loadContacts(ctx)) {
+            val dLower = display.lowercase()
+            val dSkel = Telugu.skeleton(display)
+            val score = when {
+                dLower == cleaned.lowercase() || dLower == queryLatin -> 0
+                dLower.startsWith(queryLatin) -> 1
+                dLower.contains(queryLatin) || queryLatin.contains(dLower) -> 2
+                querySkel.length >= 3 && dSkel == querySkel -> 3
+                else -> continue
+            }
+            if (best == null || score < best!!.first) {
+                best = Triple(score, display, num)
+                if (score == 0) break
             }
         }
         return best?.let { it.second to it.third }
