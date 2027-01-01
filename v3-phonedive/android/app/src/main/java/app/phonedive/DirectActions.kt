@@ -139,6 +139,36 @@ object DirectActions {
             return "Today $d"
         }
 
+        // Quick Settings pages (0ms Teleport — saves API calls)
+        when {
+            low in setOf("wifi settings", "open wifi", "wifi open chey", "wifi open cheyyi", "వైఫై సెట్టింగ్స్") ->
+                return Teleport.openSettings(ctx, "wifi").note
+            low in setOf("bluetooth settings", "open bluetooth", "bluetooth open chey", "bluetooth open cheyyi", "బ్లూటూత్ సెట్టింగ్స్") ->
+                return Teleport.openSettings(ctx, "bluetooth").note
+            low in setOf("display settings", "brightness settings", "open display") ->
+                return Teleport.openSettings(ctx, "display").note
+            low in setOf("battery settings", "battery saver", "open battery settings") ->
+                return Teleport.openSettings(ctx, "battery").note
+            low in setOf("storage settings", "open storage") ->
+                return Teleport.openSettings(ctx, "storage").note
+            low in setOf("location settings", "gps settings", "open location", "open gps") ->
+                return Teleport.openSettings(ctx, "location").note
+            low in setOf("sound settings", "open sound settings") ->
+                return Teleport.openSettings(ctx, "sound").note
+            low in setOf("accessibility settings", "open accessibility") ->
+                return Teleport.openSettings(ctx, "accessibility").note
+        }
+
+        // Quick Google / Maps Navigation shortcuts (0ms)
+        Regex("""^(?:google\s+lo\s+(.+?)\s+(?:search|vetuku|find)(?:\s+chey|\s+cheyyi)?|search\s+google\s+for\s+(.+))$""").matchEntire(low)?.let { m ->
+            val q = (m.groupValues[1].ifBlank { m.groupValues[2] }).trim()
+            if (q.isNotEmpty()) return Teleport.webSearch(ctx, q).note
+        }
+        Regex("""^(?:navigate\s+to\s+(.+)|directions\s+to\s+(.+)|maps\s+lo\s+(.+?)\s+(?:chupinchu|open|search)(?:\s+chey|\s+cheyyi)?)$""").matchEntire(low)?.let { m ->
+            val place = m.groupValues[1].ifBlank { m.groupValues[2] }.ifBlank { m.groupValues[3] }.trim()
+            if (place.isNotEmpty()) return Teleport.mapsSearch(ctx, place, navigate = m.groupValues[1].isNotBlank() || m.groupValues[2].isNotBlank()).note
+        }
+
         return null
     }
 

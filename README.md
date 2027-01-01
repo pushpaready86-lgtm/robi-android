@@ -3,7 +3,12 @@
 Rebuilt from scratch on top of **[PhoneDive (`tamtom/phonedive`)](https://github.com/tamtom/phonedive)** (GNU GPLv3) + phonetic Telugu app matching from **[SpaceJump (`ManiraM-1/spacejump`)](https://github.com/ManiraM-1/spacejump)** (MIT).
 
 ## Direct APK Download
-- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.3.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.3.0.apk)
+- **Latest APK (41.4 MB, minified release):** [EarthAlexa-v4.4.0.apk](https://github.com/pushpaready86-lgtm/robi-android/raw/main/releases/EarthAlexa-v4.4.0.apk)
+
+## What's New in v4.4 (Zero-Disturbance 0ms Shortcuts & Regression Tests)
+- **More 0ms Local Shortcuts (`DirectActions.kt`):** Instant Settings pages (`"wifi settings"`, `"bluetooth open cheyyi"`, `"display settings"`, `"battery saver"`, `"storage settings"`, `"gps settings"`, `"sound settings"`, `"accessibility settings"`) plus `"google lo <query> search cheyyi"`, `"maps lo <place> chupinchu"`, and `"navigate to <place>"`.
+- **New Regression Tests (`EarthAlexaUnitTest.kt`):** Automated tests locking in `"Hey Rockey"` wake-word variants, Telugu phonetic skeletons, Banking/UPI Shield, and Update URL checks (**82/82 passing**).
+- **Zero Changes to Working Core:** `GeminiLive.kt`, `WakeWord.kt`, `Voice.kt`, `Prefs.kt`, `Overlay.kt`, and `AgentService.kt` remain completely untouched.
 
 ## What's New in v4.3 (Volume Shortcut, Faster Calls/SMS & Smooth Cursor)
 - **Always-Ready Volume-Down Shortcut (`AgentService.kt`):** Hold Volume Down (`>350 ms`) to launch & start listening even when idle; hold (`>180 ms`) while active for PTT; double-tap to stop task.
